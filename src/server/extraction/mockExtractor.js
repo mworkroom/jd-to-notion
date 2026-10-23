@@ -630,7 +630,8 @@ function findPreviousLineIndex(lines, startIndex, predicate) {
 }
 
 function stripProgrammeBullet(value) {
-  return normalizeWhitespace(String(value ?? '')
+  const normalized = normalizeWhitespace(value);
+  return normalizeWhitespace(normalized
     .replace(/^\s*\d+\s*[.)]\s*[-•*]?\s*/u, '')
     .replace(/^[-•*]\s*/u, ''));
 }

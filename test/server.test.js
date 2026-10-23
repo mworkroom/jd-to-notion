@@ -116,6 +116,66 @@ test('mocked extraction supports labeled university and programme fields and inf
   }
 });
 
+test('mocked extraction strips a no-space hyphen between numbered university and programme names', async () => {
+  const server = createAppServer();
+  await listen(server, '127.0.0.1', 0);
+
+  try {
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    const payload = await extractMessage(baseUrl, [
+      '오유리',
+      '2026/10/19 AM 10:50',
+      '[업무요청 ] 강예주님 입학요강 정리',
+      '',
+      '안녕하세요 ^^ @Marion Lee (정규감수)',
+      '',
+      '강예주님의  Business Analytics 전공',
+      '',
+      '입학요강 정리 요청 드립니다.',
+      '',
+      '1.UCL -Business Analytics MSc',
+      'https://www.ucl.ac.uk/study/prospective-students/graduate/courses/business-analytics-msc#entry-requirements',
+      '',
+      '2.Queen Mary -Business Analytics MSc',
+      'https://www.qmul.ac.uk/postgraduate/taught/coursefinder/courses/business-analytics-msc/',
+      '',
+      '3.Bath -Business Analytics MSc',
+      'https://www.bath.ac.uk/courses/postgraduate-2027/taught-postgraduate-courses/msc-business-analytics/'
+    ].join('\n'));
+
+    assert.equal(payload.extraction.requesterName, '오유리');
+    assert.equal(payload.extraction.studentName, '강예주');
+    assert.deepEqual(
+      payload.extraction.programmes.map((programme) => ({
+        universityName: programme.universityName,
+        programmeNameOriginal: programme.programmeNameOriginal,
+        notionMajorNameProposed: programme.notionMajorNameProposed
+      })),
+      [
+        {
+          universityName: 'UCL',
+          programmeNameOriginal: 'Business Analytics MSc',
+          notionMajorNameProposed: 'Business Analytics MSc'
+        },
+        {
+          universityName: 'Queen Mary',
+          programmeNameOriginal: 'Business Analytics MSc',
+          notionMajorNameProposed: 'Business Analytics MSc'
+        },
+        {
+          universityName: 'Bath',
+          programmeNameOriginal: 'Business Analytics MSc',
+          notionMajorNameProposed: 'Business Analytics MSc'
+        }
+      ]
+    );
+    assert.deepEqual(payload.extraction.extractionWarnings, []);
+    assert.deepEqual(payload.errors, {});
+  } finally {
+    await close(server);
+  }
+});
+
 test('mocked extraction prioritizes URL degrees over conflicting staff-written degrees', async () => {
   const server = createAppServer();
   await listen(server, '127.0.0.1', 0);

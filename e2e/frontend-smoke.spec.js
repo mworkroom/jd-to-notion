@@ -401,6 +401,48 @@ test('Markdown URL과 같은 줄의 학교 괄호 학과를 분리한다', async
   await expectNoHorizontalOverflow(page);
 });
 
+test('번호형 학교 줄에서 학과 앞의 공백 없는 하이픈을 제거한다', async ({ page }) => {
+  const api = await installApiFixtures(page, { useRealExtraction: true });
+  const message = [
+    '오유리',
+    '2026/10/19 AM 10:50',
+    '[업무요청 ] 강예주님 입학요강 정리',
+    '',
+    '안녕하세요 ^^ @Marion Lee (정규감수)',
+    '',
+    '강예주님의  Business Analytics 전공',
+    '',
+    '입학요강 정리 요청 드립니다.',
+    '',
+    '1.UCL -Business Analytics MSc',
+    'https://www.ucl.ac.uk/study/prospective-students/graduate/courses/business-analytics-msc#entry-requirements',
+    '',
+    '2.Queen Mary -Business Analytics MSc',
+    'https://www.qmul.ac.uk/postgraduate/taught/coursefinder/courses/business-analytics-msc/',
+    '',
+    '3.Bath -Business Analytics MSc',
+    'https://www.bath.ac.uk/courses/postgraduate-2027/taught-postgraduate-courses/msc-business-analytics/'
+  ].join('\n');
+
+  await page.goto('/');
+  await page.locator('#jandi-message').fill(message);
+  await page.getByRole('button', { name: 'Analyze' }).click();
+
+  await expect(page.locator('#analysis-status')).toContainText('Extraction complete');
+  await expect(page.locator('#programme-list .programme-row')).toHaveCount(3);
+  const proposedInputs = page.locator('[data-field="notionMajorNameOverride"]');
+  await expect(proposedInputs.nth(0)).toHaveValue('Business Analytics MSc');
+  await expect(proposedInputs.nth(1)).toHaveValue('Business Analytics MSc');
+  await expect(proposedInputs.nth(2)).toHaveValue('Business Analytics MSc');
+  await expect(page.locator('#programme-list .programme-row').nth(0)).toContainText('UCL · Business Analytics MSc');
+  await expect(page.locator('#programme-list .programme-row').nth(1)).toContainText('Queen Mary · Business Analytics MSc');
+  await expect(page.locator('#programme-list .programme-row').nth(2)).toContainText('Bath · Business Analytics MSc');
+  await expect(page.locator('#programme-list')).not.toContainText('-Business Analytics MSc');
+  expect(api.unexpectedRequests).toEqual([]);
+  expect(api.browserErrors).toEqual([]);
+  await expectNoHorizontalOverflow(page);
+});
+
 test('기존 학생 선택은 작업 일지 순번을 다시 계산하고 재조회 선택값을 보존한다', async ({ page }) => {
   const existingStudentPreview = structuredClone(notionPreviewFixture);
   existingStudentPreview.student = {
