@@ -118,7 +118,7 @@ export function initializeSopDownloadPanel({
   }
 
   function renderStatus(status = {}) {
-    const attachments = (status.attachmentNames ?? []).join(' · ');
+    const attachments = (status.attachmentNames ?? []).join(' - ');
     let tone = 'neutral';
     let message = 'SOP 요청을 분석하면 첨부파일 이름 자동 정리를 준비합니다.';
 
@@ -128,18 +128,18 @@ export function initializeSopDownloadPanel({
     } else if (status.status === 'armed') {
       tone = 'working';
       if (status.autoDownloadStatus === 'triggered') {
-        message = `자동 다운로드 시작됨 · ${status.selectedAttachmentName || attachments} · 완료되면 학생명을 앞으로 옮깁니다.`;
+        message = `자동 다운로드 시작됨 - ${status.selectedAttachmentName || attachments} - 완료되면 학생명을 앞으로 옮깁니다.`;
       } else if (status.autoDownloadStatus === 'watching') {
-        message = `다운로드 감시 중 · ${status.selectedAttachmentName || attachments} · 완료되면 학생명을 앞으로 옮깁니다.`;
+        message = `다운로드 감시 중 - ${status.selectedAttachmentName || attachments} - 완료되면 학생명을 앞으로 옮깁니다.`;
       } else if (status.autoDownloadStatus === 'manual') {
         tone = 'warning';
         if (['multiple_sop_candidates', 'ambiguous_attachments'].includes(status.autoDownloadReason)) {
-          message = `자동 다운로드 보류 · SOP 파일을 하나로 구분할 수 없습니다. JANDI에서 ${attachments} 중 필요한 파일을 다운로드하세요.`;
+          message = `자동 다운로드 보류 - SOP 파일을 하나로 구분할 수 없습니다. JANDI에서 ${attachments} 중 필요한 파일을 다운로드하세요.`;
         } else {
-          message = `자동 다운로드를 시작하지 못했습니다 · JANDI에서 ${attachments} 파일을 직접 다운로드하면 이름은 자동 정리됩니다.`;
+          message = `자동 다운로드를 시작하지 못했습니다 - JANDI에서 ${attachments} 파일을 직접 다운로드하면 이름은 자동 정리됩니다.`;
         }
       } else {
-        message = `파일명 자동 정리 준비됨 · ${attachments} 파일을 확인하고 있습니다.`;
+        message = `파일명 자동 정리 준비됨 - ${attachments} 파일을 확인하고 있습니다.`;
       }
       if (status.rosterCheck === 'unavailable') {
         message += ' 다른 Student 이름 대조는 현재 사용할 수 없습니다.';
@@ -147,15 +147,15 @@ export function initializeSopDownloadPanel({
     } else if (status.status === 'completed') {
       tone = 'success';
       message = status.originalFilename === status.filename
-        ? `파일명 확인 완료 · ${status.filename}`
-        : `파일명 정리 완료 · ${status.originalFilename} → ${status.filename}`;
+        ? `파일명 확인 완료 - ${status.filename}`
+        : `파일명 정리 완료 - ${status.originalFilename} → ${status.filename}`;
       if (status.collisionSuffixApplied) {
         message += ' 기존 파일을 보존하기 위해 번호를 붙였습니다.';
       }
     } else if (status.status === 'conflict') {
       const currentStudentName = getContext().requestState?.studentName ?? '';
       tone = 'error';
-      message = `자동 정리 중단 · 본문 학생명 ${status.studentName || currentStudentName}과 파일명의 ${
+      message = `자동 정리 중단 - 본문 학생명 ${status.studentName || currentStudentName}과 파일명의 ${
         (status.conflictingStudentNames ?? []).join(', ') || '다른 Student 이름'
       }이 일치하지 않습니다.`;
     } else if (status.status === 'timed_out') {

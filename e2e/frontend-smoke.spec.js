@@ -278,7 +278,7 @@ test('JANDI 분석부터 Notion 미리보기와 Word 준비까지 주요 화면 
   expect(api.browserErrors).toEqual([]);
 });
 
-test('요청 검토 패널에서 학과 추가·수정·삭제와 검증 상태가 이어진다', async ({ page }) => {
+test('요청 검토 패널에서 학과 추가 - 수정 - 삭제와 검증 상태가 이어진다', async ({ page }) => {
   const api = await installApiFixtures(page);
 
   await page.goto('/');
@@ -294,7 +294,7 @@ test('요청 검토 패널에서 학과 추가·수정·삭제와 검증 상태�
   await page.locator('[data-programme-index="1"][data-field="notionMajorNameOverride"]').fill('MSc Data Science');
   await page.locator('[data-programme-index="1"][data-field="programmeUrl"]').fill('https://www.york.ac.uk/study/postgraduate-taught/courses/msc-data-science/');
 
-  await expect(page.locator('#programme-list .programme-row').nth(1)).toContainText('York · Data Science MSc');
+  await expect(page.locator('#programme-list .programme-row').nth(1)).toContainText('York - Data Science MSc');
   await expect(page.getByRole('button', { name: 'Notion 항목 확인' })).toBeEnabled();
 
   await page.getByRole('button', { name: 'Remove programme 2' }).click();
@@ -362,7 +362,7 @@ test('URL 학위가 요청글보다 우선하며 Proposed Notion Major name을 �
   await manchesterProposed.press('Tab');
 
   await expect(page.locator('[data-programme-index="1"][data-field="notionMajorNameOverride"]')).toHaveValue('Educational Leadership MEd');
-  await expect(page.locator('#programme-list .programme-row').nth(1)).toContainText('University of Manchester · Educational Leadership MEd');
+  await expect(page.locator('#programme-list .programme-row').nth(1)).toContainText('University of Manchester - Educational Leadership MEd');
   await expect(page.locator('#programme-list .programme-row').nth(1)).toContainText('직접 수정한 Notion 학과명을 사용합니다.');
   expect(api.unexpectedRequests).toEqual([]);
   expect(api.browserErrors).toEqual([]);
@@ -392,9 +392,9 @@ test('Markdown URL과 같은 줄의 학교 괄호 학과를 분리한다', async
   await expect(page.locator('[data-field="notionMajorNameOverride"]').nth(0)).toHaveValue('International Business MSc');
   await expect(page.locator('[data-field="notionMajorNameOverride"]').nth(1)).toHaveValue('International Business MSc');
   await expect(page.locator('[data-field="notionMajorNameOverride"]').nth(2)).toHaveValue('International Trade, Strategy and Operations MSc');
-  await expect(page.locator('#programme-list .programme-row').nth(0)).toContainText('Durham · International Business MSc');
-  await expect(page.locator('#programme-list .programme-row').nth(1)).toContainText('Leeds · International Business MSc');
-  await expect(page.locator('#programme-list .programme-row').nth(2)).toContainText('Warwick · International Trade, Strategy and Operations MSc');
+  await expect(page.locator('#programme-list .programme-row').nth(0)).toContainText('Durham - International Business MSc');
+  await expect(page.locator('#programme-list .programme-row').nth(1)).toContainText('Leeds - International Business MSc');
+  await expect(page.locator('#programme-list .programme-row').nth(2)).toContainText('Warwick - International Trade, Strategy and Operations MSc');
   await expect(page.locator('#programme-list')).not.toContainText('DurhamInternational');
   expect(api.unexpectedRequests).toEqual([]);
   expect(api.browserErrors).toEqual([]);
@@ -434,9 +434,9 @@ test('번호형 학교 줄에서 학과 앞의 공백 없는 하이픈을 제거
   await expect(proposedInputs.nth(0)).toHaveValue('Business Analytics MSc');
   await expect(proposedInputs.nth(1)).toHaveValue('Business Analytics MSc');
   await expect(proposedInputs.nth(2)).toHaveValue('Business Analytics MSc');
-  await expect(page.locator('#programme-list .programme-row').nth(0)).toContainText('UCL · Business Analytics MSc');
-  await expect(page.locator('#programme-list .programme-row').nth(1)).toContainText('Queen Mary · Business Analytics MSc');
-  await expect(page.locator('#programme-list .programme-row').nth(2)).toContainText('Bath · Business Analytics MSc');
+  await expect(page.locator('#programme-list .programme-row').nth(0)).toContainText('UCL - Business Analytics MSc');
+  await expect(page.locator('#programme-list .programme-row').nth(1)).toContainText('Queen Mary - Business Analytics MSc');
+  await expect(page.locator('#programme-list .programme-row').nth(2)).toContainText('Bath - Business Analytics MSc');
   await expect(page.locator('#programme-list')).not.toContainText('-Business Analytics MSc');
   expect(api.unexpectedRequests).toEqual([]);
   expect(api.browserErrors).toEqual([]);
@@ -679,6 +679,113 @@ test('SOP 첨부파일 감시가 arm, 완료 표시, Clear 취소까지 격리�
   await expectNoHorizontalOverflow(page);
 });
 
+test('학업계획서 감수 요청은 URL 없이 SOP와 Jandi Unknown 흐름으로 진행된다', async ({ page }) => {
+  const message = [
+    '성지혜',
+    '2026/11/02 PM 04:54',
+    '[업무요청] 박세원 학업계획서 감수요청',
+    '안녕하세요 @Marion Lee (정규감수) 님 !',
+    '',
+    'Arizona State University- honors college로 지원예정인 박세원학생 계획서 감수 요청드립니다. 전공은 BSE Robotics and Autonomous Systems 입니다.',
+    '',
+    '가이드라인 아래와 같아서 참고부탁드립니다.',
+    '',
+    '분량 300-500단어인데 내용이 많아서 중요한 내용만 남겨서 작생할수있도록 피드백 부탁드려요.',
+    '',
+    'Prompt 1',
+    'What is a question you find yourself returning to repeatedly? How does your pursuit of an answer, or even just the persistence of the question itself, suggest you are a strong fit for Barrett?',
+    '',
+    'Barrett이 지향하는 다음 가치를 바탕으로 작성하면 더욱 효과적입니다.',
+    '',
+    'Courage and Curiosity: 용기와 호기심',
+    'Leadership and Agency: 리더십과 주도성'
+  ].join('\n');
+  const placeholder = {
+    id: 'major-placeholder',
+    name: 'Unknown',
+    url: 'https://www.notion.so/major-placeholder',
+    university: {
+      id: 'university-placeholder',
+      name: 'Jandi',
+      url: 'https://www.notion.so/university-placeholder'
+    },
+    sourceWorkLogs: []
+  };
+  const api = await installApiFixtures(page, {
+    useRealExtraction: true,
+    sopDownloadFixture: {
+      arm: { id: 'sop-context-study-plan', status: 'armed', attachmentNames: [], rosterCheck: 'available' },
+      status: { id: 'sop-context-study-plan', status: 'armed' }
+    },
+    notionPreviewResponse: {
+      ok: true,
+      requestType: 'sop_review',
+      blockingIssues: [],
+      agent: {
+        status: 'matched',
+        selected: { id: 'agent-1', name: '성지혜', url: 'https://www.notion.so/agent-1' },
+        candidates: []
+      },
+      student: {
+        mode: 'new',
+        baseName: '박세원',
+        existingFamily: [],
+        suggestedStudentName: '박세원',
+        selectedStudentId: null,
+        proposedAction: 'create',
+        fallbackReason: 'no-agent-linked-existing-student'
+      },
+      programmes: [],
+      sopReview: {
+        candidates: [placeholder],
+        selectedMajorId: 'major-placeholder',
+        selectionReason: 'placeholder',
+        skippedWorkLogCount: 0,
+        selected: placeholder,
+        isPlaceholder: true,
+        placeholderIssue: null
+      },
+      workLog: {
+        title: 'SOP 1차 감수(영문)',
+        titles: ['SOP 1차 감수(영문)'],
+        count: 1,
+        deadline: '2026-11-04',
+        category: 'SOP 감수(영문)',
+        requestSeason: '2026/27'
+      }
+    }
+  });
+
+  await page.goto('/');
+  await page.locator('#jandi-message').fill(message);
+  await page.getByRole('button', { name: 'Analyze' }).click();
+
+  await expect(page.locator('#analysis-status')).toContainText('Extraction complete');
+  await expect(page.locator('#request-type-badge')).toHaveText('SOP 감수');
+  await expect(page.locator('#programme-review-block')).toBeHidden();
+  await expect(page.locator('#sop-review-block')).toBeVisible();
+  await expect(page.locator('input[name="sop-round"][value="1"]')).toBeChecked();
+  await expect(page.locator('input[name="sop-language"][value="영문"]')).toBeChecked();
+  await expect(page.locator('#review-section')).not.toContainText('학과 URL이 필요합니다.');
+  await expect(page.locator('#review-section')).not.toContainText('URL이 없는 학과명이 있습니다.');
+
+  await page.getByRole('button', { name: 'Notion 항목 확인' }).click();
+
+  await expect(page.locator('input[name="client-type"][value="new"]')).toBeChecked();
+  await expect(page.locator('#client-mode-note')).toContainText('Jandi - Unknown');
+  await expect(page.locator('#sop-major-selection')).toContainText('학교 - 학과 미확인 - Notion에서 추후 수정');
+  await expect(page.locator('body')).not.toContainText('·');
+  expect(api.notionPreviewRequests[0]).toMatchObject({
+    requestType: 'sop_review',
+    clientMode: 'existing',
+    studentName: '박세원',
+    sopReview: { round: 1, language: '영문' }
+  });
+  expect(api.unexpectedRequests).toEqual([]);
+  expect(api.browserErrors).toEqual([]);
+  await expectNoHorizontalOverflow(page);
+});
+
 test('SOP 회차가 충돌해도 학생명과 첨부파일이 확정되면 다운로드를 시작하고 Notion 조회는 막는다', async ({ page }) => {
   const message = [
     '오유리',
@@ -768,7 +875,7 @@ test('SOP 후보가 여러 개면 자동 클릭을 보류하고 수동 선택을
   await page.getByRole('button', { name: 'Analyze' }).click();
 
   await expect(page.locator('#sop-download-status')).toContainText('자동 다운로드 보류');
-  await expect(page.locator('#sop-download-status')).toContainText('SOP old.docx · SOP final.pdf');
+  await expect(page.locator('#sop-download-status')).toContainText('SOP old.docx - SOP final.pdf');
   await expect(page.locator('#sop-download-status')).toHaveAttribute('data-tone', 'warning');
   expect(api.sopArmRequests).toEqual([{
     studentName: '김테스트',
@@ -849,12 +956,12 @@ test('댓글 SOP의 신규 학생은 Jandi Unknown 안내와 함께 자동 전�
   await page.goto('/');
   await page.locator('#jandi-message').fill('댓글 SOP fixture');
   await page.getByRole('button', { name: 'Analyze' }).click();
-  await expect(page.locator('#request-type-badge')).toHaveText('SOP 감수 · 댓글');
+  await expect(page.locator('#request-type-badge')).toHaveText('SOP 감수 - 댓글');
   await page.getByRole('button', { name: 'Notion 항목 확인' }).click();
 
   await expect(page.locator('input[name="client-type"][value="new"]')).toBeChecked();
-  await expect(page.locator('#client-mode-note')).toContainText('Jandi · Unknown');
-  await expect(page.locator('#sop-major-selection')).toContainText('학교·학과 미확인 · Notion에서 추후 수정');
+  await expect(page.locator('#client-mode-note')).toContainText('Jandi - Unknown');
+  await expect(page.locator('#sop-major-selection')).toContainText('학교 - 학과 미확인 - Notion에서 추후 수정');
   await expect(page.locator('#notion-preview')).toContainText('Jandi');
   await expect(page.locator('#notion-preview')).toContainText('Unknown');
   expect(api.notionPreviewRequests[0]).toMatchObject({

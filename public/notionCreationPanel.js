@@ -112,7 +112,7 @@ export function initializeNotionCreationPanel({
       `대학 ${statistics.universityCreates}개 생성`,
       `학과 ${statistics.majorCreates}개 생성`,
       `작업 일지 ${statistics.workLogCreates}개 생성`
-    ].join(' · ');
+    ].join(' - ');
     elements.notionPlanSummary.classList.remove('hidden');
 
     elements.creationPlanDetails.innerHTML = `
@@ -138,15 +138,15 @@ export function initializeNotionCreationPanel({
     elements.notionPlanSummary.textContent = [
       '담당자 기존 사용',
       `학생 ${createsStudent ? '새로 생성' : '기존 항목 사용'}`,
-      '학교·학과 기존 항목 사용',
+      '학교 - 학과 기존 항목 사용',
       '작업 일지 1개 생성'
-    ].join(' · ');
+    ].join(' - ');
     elements.notionPlanSummary.classList.remove('hidden');
     elements.creationPlanDetails.innerHTML = `
       <dl class="plan-facts">
         <div><dt>최종 학생명</dt><dd>${escapeHtml(finalStudentName || '확인 필요')}</dd></div>
-        <div><dt>학교·학과</dt><dd>${escapeHtml(selected ? `${selected.university.name} · ${selected.name}` : '확인 필요')}</dd></div>
-        ${notionPreviewState.sopReview?.isPlaceholder ? '<div><dt>후속 작업</dt><dd>학교·학과 미확인 · Notion에서 추후 수정</dd></div>' : ''}
+        <div><dt>학교 - 학과</dt><dd>${escapeHtml(selected ? `${selected.university.name} - ${selected.name}` : '확인 필요')}</dd></div>
+        ${notionPreviewState.sopReview?.isPlaceholder ? '<div><dt>후속 작업</dt><dd>학교 - 학과 미확인 - Notion에서 추후 수정</dd></div>' : ''}
         <div><dt>작업 일지 제목</dt><dd>${escapeHtml(notionPreviewState.workLog?.title || '확인 필요')}</dd></div>
         <div><dt>Category</dt><dd>${escapeHtml(notionPreviewState.workLog?.category || '확인 필요')}</dd></div>
         <div><dt>마감일</dt><dd>${escapeHtml(notionPreviewState.workLog?.deadline || '확인 필요')}</dd></div>
@@ -264,8 +264,8 @@ export function initializeNotionCreationPanel({
     if (requestState.requestType === SOP_REQUEST_TYPE) {
       if (!notionPreviewState.sopReview?.selectedMajorId) {
         reasons.push(notionPreviewState.sopReview?.candidates?.length
-          ? '사용할 학교·학과를 선택해야 합니다.'
-          : '학생의 입학요강 기록에서 사용할 학교·학과를 찾을 수 없습니다.');
+          ? '사용할 학교 - 학과를 선택해야 합니다.'
+          : '학생의 입학요강 기록에서 사용할 학교 - 학과를 찾을 수 없습니다.');
       }
       return {
         ready: reasons.length === 0,
@@ -315,7 +315,7 @@ export function initializeNotionCreationPanel({
       `최종 학생명: ${finalStudentName}`,
       `작업 일지: ${formatWorkLogTitles(notionPreviewState.workLog?.titles)}`,
       ...(requestState.requestType === SOP_REQUEST_TYPE && notionPreviewState.sopReview?.selected
-        ? [`학교·학과: ${notionPreviewState.sopReview.selected.university.name} · ${notionPreviewState.sopReview.selected.name}`]
+        ? [`학교 - 학과: ${notionPreviewState.sopReview.selected.university.name} - ${notionPreviewState.sopReview.selected.name}`]
         : []),
       `새로 생성: ${statistics.totalCreates}개`,
       `기존 항목 사용: ${statistics.totalReuses}개`,
@@ -423,7 +423,7 @@ export function initializeNotionCreationPanel({
     renderCreationResult({
       tone: 'success',
       title: 'Notion 생성 완료',
-      message: '생성된 페이지와 relation·제목 저장 검증이 완료됐습니다.',
+      message: '생성된 페이지와 relation - 제목 저장 검증이 완료됐습니다.',
       items
     });
   }
@@ -511,7 +511,7 @@ function summarizeNotionSchemaStatus(response, payload) {
     return '연결 실패';
   }
 
-  return '연결됨 · 스키마 확인 필요';
+  return '연결됨 - 스키마 확인 필요';
 }
 
 function uniquePreviewEntities(items) {
@@ -526,7 +526,7 @@ function uniquePreviewEntities(items) {
 }
 
 function formatWorkLogTitles(titles = []) {
-  return Array.isArray(titles) ? titles.filter(Boolean).join(' · ') : '';
+  return Array.isArray(titles) ? titles.filter(Boolean).join(' - ') : '';
 }
 
 function escapeHtml(value) {

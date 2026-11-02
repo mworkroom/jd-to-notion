@@ -308,7 +308,7 @@ export function inspectTemplateStructure(zip) {
   if (prototype && fixedSopCount !== 1) {
     issues.push(issue(
       'WORD_TEMPLATE_SOP_INVALID',
-      '고정 SOP·참고 영역이 정확히 1개 있어야 합니다.',
+      '고정 SOP - 참고 영역이 정확히 1개 있어야 합니다.',
       { actual: fixedSopCount }
     ));
   }
@@ -586,7 +586,7 @@ function locatePrototypeBlock(documentXml) {
     (child) => xmlText(child.xml) === FIXED_SOP_HEADING
   );
   if (sopIndex < 0 || sopIndex <= endIndex) {
-    throw new Error('입학요강 표 뒤의 고정 SOP·참고 영역을 찾을 수 없습니다.');
+    throw new Error('입학요강 표 뒤의 고정 SOP - 참고 영역을 찾을 수 없습니다.');
   }
 
   return {

@@ -18,7 +18,7 @@ export function detectRequestType(message) {
 export function isSopReviewRequest(message) {
   const value = String(message ?? '');
   return /감수/u.test(value)
-    && /sop|자소서|(?:^|[^a-z0-9])ps(?=$|[^a-z])/iu.test(value);
+    && /sop|자소서|학업계획서|(?:^|[^a-z0-9])ps(?=$|[^a-z])/iu.test(value);
 }
 
 export function extractSopReviewRound(message) {

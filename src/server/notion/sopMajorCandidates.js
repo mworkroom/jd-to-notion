@@ -129,7 +129,7 @@ export async function buildSopPlaceholderMajorPreview({ repositories, selectedMa
     skippedWorkLogCount: 0,
     selected: selectedMajorIdResolved ? candidate : null,
     isPlaceholder: true,
-    placeholderIssue: selectedMajorIdResolved ? null : 'The selected Major is not the Jandi · Unknown placeholder.'
+    placeholderIssue: selectedMajorIdResolved ? null : 'The selected Major is not the Jandi - Unknown placeholder.'
   };
 }
 

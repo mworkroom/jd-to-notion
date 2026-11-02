@@ -50,7 +50,7 @@ const elements = {
   admissionsCycleNote: document.querySelector('#admissions-cycle-note')
 };
 
-elements.admissionsCycleNote.textContent = `현재 기준: ${ADMISSIONS_CYCLE} · ${ADMISSIONS_FILENAME_PREFIX}`;
+elements.admissionsCycleNote.textContent = `현재 기준: ${ADMISSIONS_CYCLE} - ${ADMISSIONS_FILENAME_PREFIX}`;
 
 const requestReviewPanel = initializeRequestReviewPanel({
   getContext: () => ({ requestState }),
@@ -273,8 +273,8 @@ function syncClientModeControls() {
   });
   elements.clientModeNote.textContent = isSop
     ? clientMode === 'new'
-      ? '담당자와 연결된 기존 학생이 없어 신규 학생으로 전환했습니다. 학교·학과는 Jandi · Unknown을 임시 사용합니다.'
-      : '담당자와 연결된 기존 학생을 먼저 찾고, 없으면 신규 학생과 Jandi · Unknown으로 자동 전환합니다.'
+      ? '담당자와 연결된 기존 학생이 없어 신규 학생으로 전환했습니다. 학교 - 학과는 Jandi - Unknown을 임시 사용합니다.'
+      : '담당자와 연결된 기존 학생을 먼저 찾고, 없으면 신규 학생과 Jandi - Unknown으로 자동 전환합니다.'
     : '학생 구분을 바꾸면 Notion 항목을 다시 조회해야 합니다.';
 }
 
@@ -299,7 +299,7 @@ function handleSopReviewChange({ round, language }) {
       category: getSopCategory(language)
     };
     notionCreationPanel.invalidatePreview();
-    notionPreviewController.setStatus('감수 회차·언어 변경을 생성 계획에 반영했습니다.');
+    notionPreviewController.setStatus('감수 회차 - 언어 변경을 생성 계획에 반영했습니다.');
   } else {
     notionPreviewController.invalidate('');
   }
@@ -362,5 +362,5 @@ function getNotionPreviewState() {
 }
 
 function formatWorkLogTitles(titles = []) {
-  return Array.isArray(titles) ? titles.filter(Boolean).join(' · ') : '';
+  return Array.isArray(titles) ? titles.filter(Boolean).join(' - ') : '';
 }

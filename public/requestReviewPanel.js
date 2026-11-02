@@ -143,7 +143,7 @@ export function initializeRequestReviewPanel({
     elements.studentName.value = requestState.studentName;
     const requestTypeLabel = requestState.requestType === SOP_REQUEST_TYPE ? 'SOP 감수' : '입학요강';
     elements.requestTypeBadge.textContent = requestState.sourceType === 'comment'
-      ? `${requestTypeLabel} · 댓글`
+      ? `${requestTypeLabel} - 댓글`
       : requestTypeLabel;
     elements.programmeReviewBlock.classList.toggle('hidden', requestState.requestType === SOP_REQUEST_TYPE);
     elements.sopReviewBlock.classList.toggle('hidden', requestState.requestType !== SOP_REQUEST_TYPE);
@@ -200,7 +200,7 @@ export function initializeRequestReviewPanel({
             <h4>
               <span class="programme-number">${index + 1}.</span>
               ${escapeHtml(programme.universityName || 'University not set')}
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true"> - </span>
               <span data-programme-proposed="${index}">${escapeHtml(programme.notionMajorNameProposed || 'Programme not set')}</span>
             </h4>
           </div>
@@ -229,7 +229,7 @@ export function initializeRequestReviewPanel({
               <details class="url-details" ${programme.programmeUrl ? '' : 'open'}>
                 <summary>
                   <span class="url-domain">${escapeHtml(urlDomain || 'URL 없음')}</span>
-                  <span class="url-edit-label">전체 주소 보기·수정</span>
+                  <span class="url-edit-label">전체 주소 보기 - 수정</span>
                 </summary>
                 <label class="visually-hidden" for="programme-url-${index}">Programme ${index + 1} URL</label>
                 <input id="programme-url-${index}" type="url" data-programme-index="${index}" data-field="programmeUrl" value="${escapeHtml(programme.programmeUrl)}">
@@ -253,7 +253,7 @@ export function initializeRequestReviewPanel({
             </label>
             <label>
               University alias match
-              <input type="text" value="${escapeHtml(programme.universityAliasMatched ? `${programme.universityName} · Matched by ${programme.universityAliasMatchSource}` : 'No alias match')}" readonly>
+              <input type="text" value="${escapeHtml(programme.universityAliasMatched ? `${programme.universityName} - Matched by ${programme.universityAliasMatchSource}` : 'No alias match')}" readonly>
             </label>
             <label>
               Original Programme name

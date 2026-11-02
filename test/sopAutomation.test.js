@@ -15,6 +15,7 @@ import {
 test('SOP rules detect the request, default round and language, and reject ambiguous rounds', () => {
   assert.equal(detectRequestType('[업무요청] 양원재 SOP 감수요청'), 'sop_review');
   assert.equal(detectRequestType('양원재 자소서 2차감수 부탁드립니다'), 'sop_review');
+  assert.equal(detectRequestType('[업무요청] 박세원 학업계획서 감수요청'), 'sop_review');
   assert.equal(detectRequestType('양원재 PS 3차 감수 부탁드립니다'), 'sop_review');
   assert.equal(detectRequestType('양원재 ps감수 부탁드립니다'), 'sop_review');
   assert.equal(detectRequestType('앱 사용법 감수 부탁드립니다'), 'admissions');

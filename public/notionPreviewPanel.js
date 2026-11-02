@@ -86,13 +86,13 @@ export function initializeNotionPreviewPanel({
 
     const preview = notionPreviewState?.sopReview;
     if (!preview) {
-      elements.sopMajorSelection.innerHTML = '<p class="muted">Notion 항목을 확인하면 직전 SOP 회차를 우선하고, 필요하면 입학요강 기록에서 학교·학과를 자동 선택합니다.</p>';
+      elements.sopMajorSelection.innerHTML = '<p class="muted">Notion 항목을 확인하면 직전 SOP 회차를 우선하고, 필요하면 입학요강 기록에서 학교 - 학과를 자동 선택합니다.</p>';
       return;
     }
     if (!preview.candidates?.length) {
       elements.sopMajorSelection.innerHTML = `<p class="programme-review-note">${escapeHtml(preview.placeholderIssue
-        ? 'Jandi · Unknown 임시 학교·학과를 찾지 못했습니다.'
-        : '연결 가능한 입학요강 학교·학과가 없습니다.')}</p>`;
+        ? 'Jandi - Unknown 임시 학교 - 학과를 찾지 못했습니다.'
+        : '연결 가능한 입학요강 학교 - 학과가 없습니다.')}</p>`;
       return;
     }
 
@@ -100,18 +100,18 @@ export function initializeNotionPreviewPanel({
       (candidate) => candidate.id === preview.selectedMajorId
     );
     const summary = selected
-      ? `<div class="sop-major-summary"><span><strong>${escapeHtml(selected.university.name)}</strong> · ${escapeHtml(selected.name)}</span>${preview.isPlaceholder ? '' : '<button type="button" class="secondary compact" data-change-sop-major>변경</button>'}</div>${preview.isPlaceholder ? '<p class="programme-review-note">학교·학과 미확인 · Notion에서 추후 수정</p>' : ''}`
-      : '<p class="programme-review-note">학교·학과를 선택해주세요.</p>';
+      ? `<div class="sop-major-summary"><span><strong>${escapeHtml(selected.university.name)}</strong> - ${escapeHtml(selected.name)}</span>${preview.isPlaceholder ? '' : '<button type="button" class="secondary compact" data-change-sop-major>변경</button>'}</div>${preview.isPlaceholder ? '<p class="programme-review-note">학교 - 학과 미확인 - Notion에서 추후 수정</p>' : ''}`
+      : '<p class="programme-review-note">학교 - 학과를 선택해주세요.</p>';
     const options = sopCandidatesExpanded || !selected
       ? `<div class="sop-major-options">${preview.candidates.map((candidate) => `
           <label class="student-selection-option${candidate.id === preview.selectedMajorId ? ' student-selection-option--selected' : ''}">
             <input type="radio" name="sop-major-selection" value="${escapeHtml(candidate.id)}" ${candidate.id === preview.selectedMajorId ? 'checked' : ''}>
-            <span><strong>${escapeHtml(candidate.university.name)}</strong> · ${escapeHtml(candidate.name)}</span>
+            <span><strong>${escapeHtml(candidate.university.name)}</strong> - ${escapeHtml(candidate.name)}</span>
           </label>
         `).join('')}</div>`
       : '';
     elements.sopMajorSelection.innerHTML = `
-      <div class="sop-major-label">학교·학과</div>
+      <div class="sop-major-label">학교 - 학과</div>
       ${summary}
       ${options}
     `;
@@ -142,16 +142,16 @@ export function initializeNotionPreviewPanel({
     if (requestState.requestType === SOP_REQUEST_TYPE) {
       return [
         `담당자: ${requestState.requesterName || '검토된 담당자'} 이름으로 기존 항목을 찾습니다.`,
-        `학생: ${requestState.studentName || '검토된 학생'} · ${clientMode === 'new' ? '신규 고객' : '기존 고객 우선'} 모드`,
+        `학생: ${requestState.studentName || '검토된 학생'} - ${clientMode === 'new' ? '신규 고객' : '기존 고객 우선'} 모드`,
         clientMode === 'new'
-          ? '학교·학과: Jandi · Unknown 임시 항목을 사용합니다.'
-          : '학교·학과: 직전 SOP 회차를 우선하고, 필요하면 입학요강 기록에서 자동 선택합니다.'
+          ? '학교 - 학과: Jandi - Unknown 임시 항목을 사용합니다.'
+          : '학교 - 학과: 직전 SOP 회차를 우선하고, 필요하면 입학요강 기록에서 자동 선택합니다.'
       ];
     }
 
     return [
       `담당자: ${requestState.requesterName || '검토된 담당자'} 이름으로 기존 항목을 찾습니다.`,
-      `학생: ${requestState.studentName || '검토된 학생'} · ${clientMode === 'new' ? '신규 고객' : '기존 고객'} 모드`,
+      `학생: ${requestState.studentName || '검토된 학생'} - ${clientMode === 'new' ? '신규 고객' : '기존 고객'} 모드`,
       ...requestState.programmes.map((programme) => `${programme.universityName || '대학'} / ${programme.notionMajorNameProposed || '학과'}: 미리보기 전`)
     ];
   }
@@ -240,24 +240,24 @@ export function initializeNotionPreviewPanel({
   }
 
   function renderSopMajorPreview(sopReview) {
-    const card = createPreviewCard('학교·학과');
+    const card = createPreviewCard('학교 - 학과');
     if (sopReview?.selected) {
       card.append(
-        paragraphWithLink(`대학: ${sopReview.selected.university.name} · 학과: `, sopReview.selected),
+        paragraphWithLink(`대학: ${sopReview.selected.university.name} - 학과: `, sopReview.selected),
         paragraph(sopReview.selectionReason === 'placeholder'
-          ? '학교·학과 미확인 · Notion에서 추후 수정'
+          ? '학교 - 학과 미확인 - Notion에서 추후 수정'
           : sopReview.selectionReason === 'previous-sop-round'
-          ? `SOP ${sopReview.selectionSourceRound}차 기록의 학교·학과를 기준으로 자동 선택했습니다.`
+          ? `SOP ${sopReview.selectionSourceRound}차 기록의 학교 - 학과를 기준으로 자동 선택했습니다.`
           : sopReview.selectionReason === 'admissions-1'
           ? '입학 요강 1 기록을 기준으로 자동 선택했습니다.'
           : sopReview.selectionReason === 'plain-as-first'
             ? '번호 없는 첫 입학요강 기록을 기준으로 자동 선택했습니다.'
             : sopReview.selectionReason === 'single-candidate'
               ? '유일한 학과 후보를 자동 선택했습니다.'
-              : 'J님이 선택한 학교·학과를 사용합니다.')
+              : 'J님이 선택한 학교 - 학과를 사용합니다.')
       );
     } else if (sopReview?.candidates?.length) {
-      card.append(paragraph('후보가 여러 개라 학교·학과 선택이 필요합니다.'));
+      card.append(paragraph('후보가 여러 개라 학교 - 학과 선택이 필요합니다.'));
     } else {
       card.append(paragraph('학생의 직전 SOP 또는 입학요강 작업 일지에서 연결 가능한 학과를 찾지 못했습니다.'));
     }
@@ -519,7 +519,7 @@ function statusLabelForEntity(status) {
 }
 
 function formatWorkLogTitles(titles = []) {
-  return Array.isArray(titles) ? titles.filter(Boolean).join(' · ') : '';
+  return Array.isArray(titles) ? titles.filter(Boolean).join(' - ') : '';
 }
 
 function escapeHtml(value) {

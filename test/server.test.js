@@ -273,6 +273,45 @@ test('mocked extraction classifies SOP requests without requiring programme data
   }
 });
 
+test('mocked extraction classifies a guideline-only 학업계획서 review as SOP without programme URLs', async () => {
+  const server = createAppServer();
+  await listen(server, '127.0.0.1', 0);
+
+  try {
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    const payload = await extractMessage(baseUrl, [
+      '성지혜',
+      '2026/11/02 PM 04:54',
+      '[업무요청] 박세원 학업계획서 감수요청',
+      '안녕하세요 @Marion Lee (정규감수) 님 !',
+      '',
+      'Arizona State University- honors college로 지원예정인 박세원학생 계획서 감수 요청드립니다. 전공은 BSE Robotics and Autonomous Systems 입니다.',
+      '',
+      '가이드라인 아래와 같아서 참고부탁드립니다.',
+      '',
+      '분량 300-500단어인데 내용이 많아서 중요한 내용만 남겨서 작생할수있도록 피드백 부탁드려요.',
+      '',
+      'Prompt 1',
+      'What is a question you find yourself returning to repeatedly? How does your pursuit of an answer, or even just the persistence of the question itself, suggest you are a strong fit for Barrett?',
+      '',
+      'Barrett이 지향하는 다음 가치를 바탕으로 작성하면 더욱 효과적입니다.',
+      '',
+      'Courage and Curiosity: 용기와 호기심',
+      'Leadership and Agency: 리더십과 주도성'
+    ].join('\n'));
+
+    assert.equal(payload.extraction.requestType, 'sop_review');
+    assert.equal(payload.extraction.requesterName, '성지혜');
+    assert.equal(payload.extraction.studentName, '박세원');
+    assert.deepEqual(payload.extraction.sopReview, { round: 1, language: '영문' });
+    assert.deepEqual(payload.extraction.programmes, []);
+    assert.deepEqual(payload.extraction.extractionWarnings, []);
+    assert.deepEqual(payload.errors, {});
+  } finally {
+    await close(server);
+  }
+});
+
 test('mocked extraction blocks ambiguous or unsupported SOP review rounds', async () => {
   const server = createAppServer();
   await listen(server, '127.0.0.1', 0);

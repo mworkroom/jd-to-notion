@@ -173,13 +173,13 @@ export function initializeGoogleSheetsPanel({
     const heading = documentRef.createElement('div');
     heading.className = 'google-sheets-row-heading';
     const title = documentRef.createElement('strong');
-    title.textContent = `${index + 1}. ${row.values?.E || '이름 없음'} · ${row.values?.G || '작업 내용 없음'}`;
+    title.textContent = `${index + 1}. ${row.values?.E || '이름 없음'} - ${row.values?.G || '작업 내용 없음'}`;
     const hours = documentRef.createElement('span');
     hours.textContent = `${row.values?.C ?? 0}시간`;
     heading.append(title, hours);
 
     const meta = documentRef.createElement('p');
-    meta.textContent = `${row.values?.D || '담당자 없음'} · Work Log ${row.pageIds?.length ?? 0}건`;
+    meta.textContent = `${row.values?.D || '담당자 없음'} - Work Log ${row.pageIds?.length ?? 0}건`;
     const programmes = documentRef.createElement('p');
     programmes.className = 'google-sheets-programmes';
     programmes.textContent = row.values?.F || '';
@@ -199,8 +199,8 @@ export function initializeGoogleSheetsPanel({
     const list = documentRef.createElement('ul');
     for (const item of held) {
       const line = documentRef.createElement('li');
-      const reason = (item.reasons ?? []).map((entry) => entry.message).join(' · ');
-      line.textContent = `${item.title || '입학 요강 그룹'} · ${reason || '입력값을 확인해주세요.'}`;
+      const reason = (item.reasons ?? []).map((entry) => entry.message).join(' - ');
+      line.textContent = `${item.title || '입학 요강 그룹'} - ${reason || '입력값을 확인해주세요.'}`;
       list.append(line);
     }
     elements.googleSheetsHeld.append(heading, list);
@@ -222,7 +222,7 @@ export function initializeGoogleSheetsPanel({
     elements.googleSheetsResult.replaceChildren();
     const heading = documentRef.createElement('h3');
     heading.textContent = writtenRows > 0
-      ? `${result.target?.name ?? 'Google Sheets'} · ${writtenRows}행 전송 완료`
+      ? `${result.target?.name ?? 'Google Sheets'} - ${writtenRows}행 전송 완료`
       : '새로 전송할 항목 없음';
     const detail = documentRef.createElement('p');
     detail.textContent = writtenRows > 0

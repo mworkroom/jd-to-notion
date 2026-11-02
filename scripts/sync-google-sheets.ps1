@@ -153,18 +153,18 @@ try {
   $result = Invoke-Utf8JsonPost -Uri $syncUrl -Body $body
 
   if ([int]$result.writtenRowCount -gt 0) {
-    $message = "$($result.target.name) · $($result.writtenRowCount)행 / Work Log $($result.writtenPageCount)건 전송 완료"
+    $message = "$($result.target.name) - $($result.writtenRowCount)행 / Work Log $($result.writtenPageCount)건 전송 완료"
     if ([int]$result.heldPageCount -gt 0) {
-      $message += " · 보류 $($result.heldPageCount)건"
+      $message += " - 보류 $($result.heldPageCount)건"
     }
   } elseif ([int]$result.heldPageCount -gt 0) {
-    $message = "$($result.target.name) · 전송 가능한 Work Log가 없습니다. · 보류 $($result.heldPageCount)건 (앱에서 사유를 확인해주세요.)"
+    $message = "$($result.target.name) - 전송 가능한 Work Log가 없습니다. - 보류 $($result.heldPageCount)건 (앱에서 사유를 확인해주세요.)"
   } else {
-    $message = "$($result.target.name) · 새로 전송할 Work Log가 없습니다."
+    $message = "$($result.target.name) - 새로 전송할 Work Log가 없습니다."
   }
 
   Write-SyncLog "SUCCESS $message"
-  Show-SyncNotification -Title 'JD to Notion · Google Sheets' -Message $message
+  Show-SyncNotification -Title 'JD to Notion - Google Sheets' -Message $message
   exit 0
 } catch {
   $safeMessage = Get-SafeApiError $_
