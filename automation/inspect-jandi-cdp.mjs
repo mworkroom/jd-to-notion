@@ -1,13 +1,11 @@
 import net from 'node:net';
 import crypto from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { restoreLinkedUrls } from './jandi-message-text.mjs';
-import {
-  extractSopAttachmentNames,
-  matchesExpectedDownloadName
-} from '../src/shared/sopFilename.js';
+import { clickJandiAttachmentDownload } from './jandi-attachment-download.mjs';
+import { extractSopAttachmentNames } from '../src/shared/sopFilename.js';
 import {
   JANDI_COMMENT_MARKER,
   JANDI_PARENT_MARKER,
@@ -23,8 +21,6 @@ const listAttachmentsMode = process.argv.includes('--list-attachments');
 const listPostId = process.argv.find((argument) => argument.startsWith('--post='))?.slice(7) ?? '';
 const outputPath = process.argv.find((argument) => argument.startsWith('--output='))?.slice(9);
 const downloadFilename = process.argv.find((argument) => argument.startsWith('--download='))?.slice(11);
-const downloadsDirectory = process.argv
-  .find((argument) => argument.startsWith('--download-dir='))?.slice(15);
 const defaultContextPath = fileURLToPath(
   new URL('../.local/jandi-source-context.json', import.meta.url)
 );
@@ -48,8 +44,7 @@ if (downloadFilename) {
   await clickStoredAttachment({
     client,
     contextPath,
-    filename: downloadFilename,
-    downloadsDirectory
+    filename: downloadFilename
   });
   client.close();
   process.exit(0);
@@ -338,185 +333,14 @@ async function listVisibleAttachments(client, postId = '') {
   return result.result?.result?.value ?? [];
 }
 
-async function clickStoredAttachment({ client, contextPath, filename, downloadsDirectory }) {
+async function clickStoredAttachment({ client, contextPath, filename }) {
   const context = JSON.parse(readFileSync(contextPath, 'utf8'));
-  const downloadBaseline = downloadsDirectory
-    ? readExpectedDownloadState(downloadsDirectory, filename)
-    : null;
-  const expression = [
-    '(() => {',
-    'const locator = ' + JSON.stringify(context.locator ?? {}) + ';',
-    'const expectedFilename = ' + JSON.stringify(filename) + ';',
-    "const cards = [...document.querySelectorAll('.message.article._message')];",
-    "const visible = (element) => { const rect = element?.getBoundingClientRect(); return Boolean(rect && rect.width > 0 && rect.height > 0); };",
-    "const detailPanels = [...document.querySelectorAll('.detail-container.msg-thread-detail')].filter(visible);",
-    "const card = locator.surface === 'detail' ? null : (locator.postId ? document.getElementById(locator.postId) : cards[locator.postIndex]);",
-    "const detailPanel = locator.surface === 'detail' ? detailPanels[locator.panelIndex] : null;",
-    "const commentSelector = locator.surface === 'detail' ? '.comment-item' : '.comment-item.article-comment';",
-    'const commentRoot = detailPanel ?? card;',
-    'const comments = [...(commentRoot?.querySelectorAll(commentSelector) ?? [])];',
-    "const source = locator.sourceType === 'comment' ? (comments.find((comment) => comment.id === locator.commentId) ?? comments[locator.commentIndex]) : (detailPanel?.querySelector('.file-detail-header.msg-thread-header') ?? card);",
-    "if (!source) return { status: 'not_found', reason: 'source_comment_not_found' };",
-    "const normalize = (value) => String(value ?? '').replace(/\\s+/g, ' ').trim().toLowerCase();",
-    'const expected = normalize(expectedFilename);',
-    "const primaryClickableSelector = '[ng-click*=\"onPreviewClick\"],a[href],button,[role=\"button\"],[ng-click]';",
-    "const clickableSelector = 'a[href],button,[role=\"button\"],[ng-click],[class*=\"file\"],[class*=\"attach\"]';",
-    "const scopedElements = [...source.querySelectorAll('*')].filter((element) => locator.sourceType === 'comment' ? element.closest(commentSelector) === source : !element.closest(commentSelector));",
-    "const textMatches = scopedElements.filter((element) => normalize(element.innerText ?? element.textContent).includes(expected)).sort((left, right) => normalize(left.innerText ?? left.textContent).length - normalize(right.innerText ?? right.textContent).length);",
-    'for (const match of textMatches) {',
-    'const clickable = match.matches(primaryClickableSelector) ? match : match.querySelector(primaryClickableSelector) ?? (match.matches(clickableSelector) ? match : match.closest(clickableSelector) ?? match.querySelector(clickableSelector));',
-    'if (!clickable || !source.contains(clickable)) continue;',
-    "clickable.scrollIntoView({ block: 'center', inline: 'nearest' });",
-    'const rect = clickable.getBoundingClientRect();',
-    'if (rect.width <= 0 || rect.height <= 0) continue;',
-    "return { status: 'ready', x: rect.left + (rect.width / 2), y: rect.top + (rect.height / 2), tagName: clickable.tagName, className: String(clickable.className ?? '').slice(0, 160) };",
-    '}',
-    "return { status: 'not_found', reason: 'attachment_element_not_found' };",
-    '})()'
-  ].join('\n');
-  const located = await client.call('Runtime.evaluate', {
-    expression,
-    returnByValue: true
+  const result = await clickJandiAttachmentDownload({
+    client,
+    locator: context.locator,
+    filename
   });
-  const result = located.result?.result?.value;
-  if (result?.status !== 'ready') {
-    const error = new Error(result?.reason ?? 'attachment_element_not_found');
-    error.code = 'JANDI_ATTACHMENT_NOT_FOUND';
-    throw error;
-  }
-  await client.call('Input.dispatchMouseEvent', {
-    type: 'mousePressed',
-    x: result.x,
-    y: result.y,
-    button: 'left',
-    clickCount: 1
-  });
-  await client.call('Input.dispatchMouseEvent', {
-    type: 'mouseReleased',
-    x: result.x,
-    y: result.y,
-    button: 'left',
-    clickCount: 1
-  });
-  const firstClickStartedDownload = downloadBaseline
-    ? await waitForDownloadActivity({
-        downloadsDirectory,
-        filename,
-        baseline: downloadBaseline,
-        timeoutMs: 2_000
-      })
-    : true;
-  let viewerDownload = { status: 'not_found' };
-  if (!firstClickStartedDownload) {
-    viewerDownload = await locateViewerDownload(client, filename);
-  }
-  if (viewerDownload.status === 'ready') {
-    await client.call('Input.dispatchMouseEvent', {
-      type: 'mousePressed',
-      x: viewerDownload.x,
-      y: viewerDownload.y,
-      button: 'left',
-      clickCount: 1
-    });
-    await client.call('Input.dispatchMouseEvent', {
-      type: 'mouseReleased',
-      x: viewerDownload.x,
-      y: viewerDownload.y,
-      button: 'left',
-      clickCount: 1
-    });
-  }
-  console.log(JSON.stringify({
-    status: 'clicked',
-    filename,
-    firstClickStartedDownload,
-    viewerDownloadClicked: viewerDownload.status === 'ready'
-  }));
-}
-
-async function locateViewerDownload(client, filename) {
-  const expression = [
-    '(() => {',
-    'const expectedFilename = ' + JSON.stringify(filename) + ';',
-    "const normalize = (value) => String(value ?? '').replace(/\\s+/g, ' ').trim().toLowerCase();",
-    "const actionSelector = '[ng-click],[data-ng-click],a[href],button,[role=\"button\"],[title],[aria-label]';",
-    "const downloadHint = /download|다운로드|file.*down|cloudfrontdown/i;",
-    'const expected = normalize(expectedFilename);',
-    "const visible = (element) => { const rect = element.getBoundingClientRect(); const style = getComputedStyle(element); return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none'; };",
-    "const descriptor = (element) => [element.innerText, element.textContent, element.className, element.id, element.getAttribute('ng-click'), element.getAttribute('data-ng-click'), element.getAttribute('title'), element.getAttribute('aria-label')].filter(Boolean).join(' ');",
-    "const viewerRoots = [...document.querySelectorAll('[role=\"dialog\"],[class*=\"viewer\"],[class*=\"modal\"],[class*=\"preview\"]')].filter(visible).filter((element) => normalize(element.innerText ?? element.textContent).includes(expected));",
-    'const candidates = viewerRoots.flatMap((root) => [...root.querySelectorAll(actionSelector)]).filter(visible).filter((element) => downloadHint.test(descriptor(element)));',
-    'const action = candidates.sort((left, right) => descriptor(left).length - descriptor(right).length)[0];',
-    "if (!action) return { status: 'not_found' };",
-    "action.scrollIntoView({ block: 'center', inline: 'nearest' });",
-    'const rect = action.getBoundingClientRect();',
-    "return { status: 'ready', x: rect.left + (rect.width / 2), y: rect.top + (rect.height / 2) };",
-    '})()'
-  ].join('\n');
-  const result = await client.call('Runtime.evaluate', { expression, returnByValue: true });
-  return result.result?.result?.value ?? { status: 'not_found' };
-}
-
-function wait(milliseconds) {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
-async function waitForDownloadActivity({
-  downloadsDirectory,
-  filename,
-  baseline,
-  timeoutMs
-}) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const current = readExpectedDownloadState(downloadsDirectory, filename);
-    for (const [name, metadata] of current) {
-      const previous = baseline.get(name);
-      if (!previous
-        || previous.size !== metadata.size
-        || previous.mtimeMs !== metadata.mtimeMs) {
-        return true;
-      }
-    }
-    await wait(100);
-  }
-  return false;
-}
-
-function readExpectedDownloadState(downloadsDirectory, filename) {
-  const state = new Map();
-  try {
-    for (const entry of readdirSync(downloadsDirectory, { withFileTypes: true })) {
-      if (!entry.isFile() || !matchesDownloadActivityName(entry.name, filename)) {
-        continue;
-      }
-      try {
-        const metadata = statSync(path.join(downloadsDirectory, entry.name));
-        state.set(entry.name, {
-          size: metadata.size,
-          mtimeMs: metadata.mtimeMs
-        });
-      } catch {
-        // The JANDI app may rename a temporary download between listing and stat.
-      }
-    }
-  } catch {
-    // The server already validates this folder; a transient read failure only disables the fallback click.
-  }
-  return state;
-}
-
-function matchesDownloadActivityName(actualFilename, expectedFilename) {
-  if (matchesExpectedDownloadName(actualFilename, expectedFilename)) {
-    return true;
-  }
-  const temporaryExtension = ['.crdownload', '.download', '.part', '.tmp']
-    .find((extension) => actualFilename.toLowerCase().endsWith(extension));
-  return Boolean(temporaryExtension
-    && matchesExpectedDownloadName(
-      actualFilename.slice(0, -temporaryExtension.length),
-      expectedFilename
-    ));
+  console.log(JSON.stringify(result));
 }
 
 function sha256(value) {
