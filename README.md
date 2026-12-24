@@ -8,7 +8,7 @@ Implemented:
 
 - Local web app shell bound to `127.0.0.1`
 - JANDI message input
-- Mocked structured extraction
+- Local JANDI parsing and automatic official course title lookup for admissions requests
 - Editable extracted-request review form
 - Read-only Notion connection check with the current data-source API
 - Read-only Notion preview for Agents, Students, Universities, Majors, and Work Log numbering
@@ -290,7 +290,7 @@ temporary directory, not inside the repository.
 
 1. Paste one complete JANDI message into the textarea.
 2. Click `Analyze`.
-3. Confirm the editable fields show requester, request date/time, student name, university, programme name, and URL.
+3. Confirm the editable fields show requester, request date/time, student name, university, programme name, and URL. Check any differences between the original text and the official title. Course lookups use only registered university HTTPS URLs from the request, with no JANDI body or Notion data sent to universities. Set `COURSE_LOOKUP_ENABLED=false` to disable lookup. Unresolved URLs remain editable.
 4. Edit any extracted value and confirm the derived fields update.
 5. Select `New client` or `Existing client`.
 6. Click `Notion 항목 확인`; the connection/schema preflight and read-only item lookup run together.

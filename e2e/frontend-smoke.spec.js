@@ -369,6 +369,68 @@ test('URL 학위가 요청글보다 우선하며 Proposed Notion Major name을 �
   await expectNoHorizontalOverflow(page);
 });
 
+test('공식 과정과 원문을 비교하고 직접 수정한 학과명으로 미리보기를 요청한다', async ({ page }) => {
+  const extractionResponse = structuredClone(extractionFixture);
+  const url = 'https://courses.leeds.ac.uk/g492/advanced-psychology-mpsyc-bsc';
+  extractionResponse.extraction.programmes = [{
+    rawUniversityName: '리즈대', universityName: 'Leeds', programmeUrl: url,
+    programmeNameOriginal: '심리학학사', rawProgrammeName: '심리학학사(6L97)', ucasCode: '6L97',
+    officialCourse: { status: 'found', url, name: 'Advanced Psychology MPsyc, BSc', codeStatus: 'matched' }
+  }];
+  const api = await installApiFixtures(page, { extractionResponse });
+  await page.goto('/');
+  await page.locator('#jandi-message').fill('UCAS 공식 과정 비교');
+  await page.getByRole('button', { name: 'Analyze' }).click();
+  const input = page.locator('[data-field="notionMajorNameOverride"]');
+  await expect(input).toHaveValue('Advanced Psychology MPsyc, BSc');
+  const comparison = page.locator('.course-comparison');
+  await expect(comparison).toContainText('공식 페이지 - Advanced Psychology MPsyc, BSc');
+  await expect(comparison).toContainText('요청글 - 심리학학사');
+  await expect(comparison).toContainText('UCAS 6L97 일치');
+  for (const width of [1280, 2048]) {
+    await page.setViewportSize({ width, height: width === 1280 ? 900 : 1152 });
+    await expectNoHorizontalOverflow(page);
+    expect(await comparison.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const fields = node.previousElementSibling.getBoundingClientRect();
+      const details = node.nextElementSibling.getBoundingClientRect();
+      return fields.bottom <= rect.top && rect.bottom <= details.top &&
+        node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight &&
+        parseFloat(getComputedStyle(node).fontSize) >= 14;
+    })).toBe(true);
+    await page.getByRole('button', { name: 'Notion 항목 확인' }).click({ trial: true });
+  }
+  await input.fill('Reviewed Psychology BSc');
+  await page.getByRole('button', { name: 'Notion 항목 확인' }).click();
+  await expect.poll(() => api.notionPreviewRequests.length).toBe(1);
+  expect(api.notionPreviewRequests[0].programmes[0]).toMatchObject({
+    notionMajorNameOverride: 'Reviewed Psychology BSc', majorSearchKey: 'reviewed psychology bsc',
+    programmeNameOriginal: '심리학학사', officialCourse: { name: 'Advanced Psychology MPsyc, BSc' }
+  });
+  expect(api.sopArmRequests).toEqual([]);
+  expect(api.browserErrors).toEqual([]);
+});
+
+test('첫 번호가 누락된 한국어 학교 목록에서 이전 대학이 엑시터로 넘어가지 않는다', async ({ page }) => {
+  const api = await installApiFixtures(page, { useRealExtraction: true });
+  await page.goto('/');
+  await page.locator('#jandi-message').fill([
+    '담당자', '2026/12/24 AM 10:34', '[업무요청] 테스트 입학요강 정리요청',
+    '안녕하세요, @Marion Lee (정규감수) 님',
+    '에딘버러', 'MSc Business Analytics', 'https://www.business-school.ed.ac.uk/msc/business-analytics/entry-requirements',
+    '2. 엑시터', 'MSc Business Analytics', 'https://www.exeter.ac.uk/masters-degrees/msc-business-analytics/',
+    '3. 리즈', 'Business Analytics and Decision Sciences MSc', 'https://courses.leeds.ac.uk/g503/business-analytics-and-decision-sciences-msc',
+    '4. KCL', 'Human Resource Management & Organisational Analysis MSc', 'https://www.kcl.ac.uk/study/postgraduate-taught/courses/human-resource-management-and-organisational-analysis-msc'
+  ].join('\n'));
+  await page.getByRole('button', { name: 'Analyze' }).click();
+  await expect(page.locator('.programme-row')).toHaveCount(4);
+  await expect(page.locator('#extraction-warnings')).toBeHidden();
+  await expect(page.locator('[data-field="universityName"]').nth(1)).toHaveValue('Exeter');
+  await expect(page.locator('.programme-row').nth(1).getByLabel('Original university text')).toHaveValue('엑시터');
+  await expectNoHorizontalOverflow(page);
+  expect(api.browserErrors).toEqual([]);
+});
+
 test('Markdown URL과 같은 줄의 학교 괄호 학과를 분리한다', async ({ page }) => {
   const api = await installApiFixtures(page, { useRealExtraction: true });
   const message = [

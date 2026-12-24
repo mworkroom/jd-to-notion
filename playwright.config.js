@@ -28,6 +28,7 @@ export default defineConfig({
     timeout: 15_000,
     env: {
       PORT: String(port),
+      COURSE_LOOKUP_ENABLED: 'false',
       ADMISSIONS_CYCLE: '2026/27',
       NOTION_CREATION_ENABLED: 'false',
       GOOGLE_SHEETS_ENABLED: 'false',

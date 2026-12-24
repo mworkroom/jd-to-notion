@@ -28,6 +28,7 @@ import {
 } from './requestReviewPanel.js';
 
 let requestState = createEmptyRequest();
+let analysisVersion = 0;
 let clientMode = 'new';
 let notionPreviewController = null;
 
@@ -175,6 +176,14 @@ function handleJandiPaste() {
   }, 0);
 }
 
+function setAnalyzing(busy) {
+  elements.analyzeButton.disabled = busy;
+  for (const section of [elements.reviewSection, elements.studentModeSection, elements.notionPreviewSection,
+    elements.outputSection, elements.wordGenerationSection]) {
+    section.inert = busy;
+  }
+}
+
 async function analyzeMessage() {
   const message = elements.jandiMessage.value.trim();
   if (!message) {
@@ -182,8 +191,9 @@ async function analyzeMessage() {
     return;
   }
 
-  elements.analyzeButton.disabled = true;
-  elements.analysisStatus.textContent = 'Analyzing with mocked structured extraction...';
+  const version = ++analysisVersion;
+  setAnalyzing(true);
+  elements.analysisStatus.textContent = '요청을 분석하고 대학 공식 페이지를 확인하고 있습니다…';
 
   try {
     const response = await fetch('/api/extract', {
@@ -194,6 +204,7 @@ async function analyzeMessage() {
       body: JSON.stringify({ message })
     });
     const payload = await response.json();
+    if (version !== analysisVersion || elements.jandiMessage.value.trim() !== message) return;
 
     requestState = normalizeRequest(payload.extraction);
     configureRequestType();
@@ -212,13 +223,18 @@ async function analyzeMessage() {
       void sopDownloadPanel.cancel();
     }
   } catch (error) {
-    elements.analysisStatus.textContent = `Extraction failed: ${error.message}`;
+    if (version === analysisVersion) elements.analysisStatus.textContent = `Extraction failed: ${error.message}`;
   } finally {
-    elements.analyzeButton.disabled = false;
+    if (version === analysisVersion) {
+      setAnalyzing(false);
+      if (elements.jandiMessage.value.trim() !== message) elements.analysisStatus.textContent = '입력 내용이 변경되었습니다. 다시 분석해주세요.';
+    }
   }
 }
 
 function clearAll() {
+  analysisVersion++;
+  setAnalyzing(false);
   requestState = createEmptyRequest();
   clientMode = 'new';
   void sopDownloadPanel.cancel();
@@ -323,7 +339,9 @@ function renderDerivedOutput() {
     return;
   }
 
-  const programmeNames = requestState.programmes.map((programme) => programme.programmeNameOriginal);
+  const programmeNames = requestState.programmes.map((programme) =>
+    programme.notionMajorNameOverride ?? (programme.officialCourse?.status === 'found'
+      ? programme.notionMajorNameProposed : programme.programmeNameOriginal));
   const programmeLabel = wordPanel.getProgrammeLabelOverride() ?? generateProgrammeLabel(programmeNames);
   const finalStudentName = getFinalStudentName() || requestState.studentName;
 

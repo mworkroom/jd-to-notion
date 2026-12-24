@@ -75,7 +75,9 @@ export function splitProgrammeName(programmeName) {
 }
 
 function normalizeProgrammeNameForMatching(value) {
-  return normalizeWhitespace(value).replace(/\s*\([^)]*[\p{Script=Hangul}][^)]*\)/gu, '');
+  return normalizeWhitespace(value)
+    .replace(/\s*\([^)]*[\p{Script=Hangul}][^)]*\)/gu, '')
+    .replace(/\b(BSc|BA(?: Jt)?)\s*\(Hons\)/gi, '$1');
 }
 
 function removeLeadingDegreeConnector(value) {
@@ -85,7 +87,12 @@ function removeLeadingDegreeConnector(value) {
 }
 
 export function getMajorSearchKey(programmeName) {
-  return normalizeForComparison(splitProgrammeName(programmeName).subject);
+  const { subject, degreeLabel } = splitProgrammeName(programmeName);
+  // Undergraduate titles previously retained their degree in the identity.
+  // Keep Psychology BSc distinct from Psychology MSc at the same university.
+  return normalizeForComparison(['BA', 'BA Jt', 'BSc', 'MPsyc', 'MPsyc, BSc'].includes(degreeLabel)
+    ? subject + ' ' + degreeLabel
+    : subject);
 }
 
 export function getProposedMajorName(programmeName, preferredDegreeLabel = null) {
@@ -121,9 +128,16 @@ export function getProgrammeUrlDegreeLabels(programmeUrl) {
 
 export function deriveProgrammeFields(programme) {
   const programmeNameOriginal = programme.programmeNameOriginal ?? '';
-  const parsed = splitProgrammeName(programmeNameOriginal);
+  const course = programme.officialCourse?.url === programme.programmeUrl ? programme.officialCourse : null;
+  const official = course?.status === 'found'
+    ? normalizeWhitespace(course.name)
+    : '';
+  const needsChoice = ['ambiguous', 'mismatch'].includes(course?.status);
+  const effectiveProgrammeName = needsChoice ? '' : official || programmeNameOriginal;
+  const parsed = splitProgrammeName(effectiveProgrammeName);
   const urlDegreeLabels = getProgrammeUrlDegreeLabels(programme.programmeUrl);
-  const urlDegreeLabel = !parsed.ambiguous && urlDegreeLabels.length === 1
+  const hasCompleteDegree = (official && parsed.degreeLabel) || ['BA Jt', 'MPsyc, BSc'].includes(parsed.degreeLabel);
+  const urlDegreeLabel = !hasCompleteDegree && !parsed.ambiguous && urlDegreeLabels.length === 1
     ? urlDegreeLabels[0]
     : null;
   const inferredDegreeLabel = !parsed.degreeLabel
@@ -139,17 +153,26 @@ export function deriveProgrammeFields(programme) {
       }
     : null;
   const hasManualOverride = typeof programme.notionMajorNameOverride === 'string';
-  const notionMajorNameOverride = hasManualOverride
-    ? getProposedMajorName(programme.notionMajorNameOverride)
-    : null;
-  const automaticallyProposedName = getProposedMajorName(programmeNameOriginal, urlDegreeLabel);
+  const manual = hasManualOverride ? normalizeWhitespace(programme.notionMajorNameOverride) : null;
+  const notionMajorNameOverride = manual === null || /\(Hons\)/i.test(manual)
+    ? manual : getProposedMajorName(manual);
+  const written = splitProgrammeName(programmeNameOriginal);
+  const retainedDegree = official && !parsed.degreeLabel && !urlDegreeLabels.length
+    && normalizeForComparison(written.subject) === normalizeForComparison(parsed.subject)
+    ? written.degreeLabel : null;
+  const automaticallyProposedName = getProposedMajorName(effectiveProgrammeName, urlDegreeLabel ?? retainedDegree);
   const notionMajorNameProposed = hasManualOverride
     ? notionMajorNameOverride
     : automaticallyProposedName;
-  const degreeReviewReason = getDegreeReviewReason({ parsed, urlDegreeLabels });
+  const degreeReviewReason = retainedDegree ? null : getDegreeReviewReason({
+    parsed, urlDegreeLabels: hasCompleteDegree ? [] : urlDegreeLabels
+  });
 
   return {
     ...programme,
+    effectiveProgrammeName: effectiveProgrammeName || notionMajorNameOverride || '',
+    officialNameDiffers: Boolean(official && programmeNameOriginal &&
+      normalizeForComparison(getProposedMajorName(programmeNameOriginal)) !== normalizeForComparison(automaticallyProposedName)),
     majorSearchKey: getMajorSearchKey(notionMajorNameProposed),
     notionMajorNameProposed,
     notionMajorNameOverride,

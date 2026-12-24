@@ -656,6 +656,23 @@ label textarea {
   padding: 12px;
 }
 
+.course-comparison {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 10px;
+  color: var(--success);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.course-comparison--review {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
 .programme-review-note {
   background: var(--warning-bg);
   border-radius: 6px;

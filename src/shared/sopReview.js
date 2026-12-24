@@ -16,9 +16,11 @@ export function detectRequestType(message) {
 }
 
 export function isSopReviewRequest(message) {
-  const value = String(message ?? '');
+  const value = String(message ?? '')
+    .replace(/(?:https?:\/\/|www\.|(?:[a-z0-9-]+\.)+[a-z]{2,}\/)\S+/giu, ' ')
+    .replace(/\(\s*정규감수\s*\)/gu, ' ');
   return /감수/u.test(value)
-    && /sop|자소서|학업계획서|(?:^|[^a-z0-9])ps(?=$|[^a-z])/iu.test(value);
+    && /자소서|학업계획서|(?:^|[^a-z0-9])(?:sop|ps)(?=$|[^a-z])/iu.test(value);
 }
 
 export function extractSopReviewRound(message) {

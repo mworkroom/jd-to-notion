@@ -19,11 +19,11 @@ const DEGREE_LABEL_PATTERN = [...DEGREE_LABELS, ...DEGREE_LABEL_TYPOS]
 
 export function mockExtractJandiMessage(message) {
   const context = splitJandiMessageContext(message);
-  const requestType = isSopReviewRequest(context.primaryMessage)
-    ? SOP_REQUEST_TYPE
-    : context.sourceType === 'comment' && isSopReviewRequest(context.parentMessage)
-      ? SOP_REQUEST_TYPE
-      : detectRequestType(context.primaryMessage);
+  const inheritSop = context.sourceType === 'comment'
+    && !isSopReviewRequest(context.primaryMessage)
+    && !/입학\s*요강/u.test(context.primaryMessage)
+    && isSopReviewRequest(context.parentMessage);
+  const requestType = inheritSop ? SOP_REQUEST_TYPE : detectRequestType(context.primaryMessage);
   const lines = toMessageLines(context.primaryMessage);
   const parentLines = toMessageLines(context.parentMessage);
 
@@ -33,9 +33,7 @@ export function mockExtractJandiMessage(message) {
   const studentName = primaryStudentName || extractStudentName(parentLines);
   const contextFallbacks = [];
   if (!primaryStudentName && studentName) contextFallbacks.push('studentName');
-  if (context.sourceType === 'comment'
-    && !isSopReviewRequest(context.primaryMessage)
-    && isSopReviewRequest(context.parentMessage)) {
+  if (inheritSop) {
     contextFallbacks.push('requestType');
   }
   const requestDateTime = parseJandiDateTime(requestDateLine);
@@ -65,6 +63,8 @@ export function mockExtractJandiMessage(message) {
 
 function toMessageLines(message) {
   return joinWrappedUrlLines(String(message ?? '')
+    .replace(/\\(?=\r?$|[:.~])/gmu, '')
+    .replace(/&#x20;/giu, ' ')
     .split(/\r?\n/)
     .map((line) => normalizeWhitespace(line))
     .filter(Boolean));
@@ -97,8 +97,8 @@ export function validateExtraction(extraction) {
       if (!programme.universityName) {
         errors[`programmes.${index}.universityName`] = 'University name is required.';
       }
-      if (!programme.programmeNameOriginal) {
-        errors[`programmes.${index}.programmeNameOriginal`] = 'Programme name is required.';
+      if (!programme.notionMajorNameProposed) {
+        errors[`programmes.${index}.notionMajorNameOverride`] = 'Programme name is required.';
       }
       if (!programme.programmeUrl) {
         errors[`programmes.${index}.programmeUrl`] = 'Programme URL is required.';
@@ -151,7 +151,7 @@ function extractProgrammes(lines) {
   let pendingProgrammeName = '';
   let sharedProgrammeName = '';
 
-  for (const line of lines) {
+  for (const [lineIndex, line] of lines.entries()) {
     if (
       programmes.length > 0
       && !pendingProgrammeName
@@ -160,38 +160,40 @@ function extractProgrammes(lines) {
       break;
     }
 
-    if (isNonProgrammeContextLine(line)) {
+    const urlInfo = extractUrlInfo(line);
+    if (!urlInfo.url && isNonProgrammeContextLine(line)) {
       continue;
     }
 
     const requestedSharedProgramme = extractSharedProgrammeName(line);
-    if (requestedSharedProgramme) {
+    if (!urlInfo.url && requestedSharedProgramme) {
       sharedProgrammeName = requestedSharedProgramme;
       continue;
     }
 
-    if (isAttachmentFilename(line) || isNarrativeProseLine(line)) {
+    if (!urlInfo.url && (isAttachmentFilename(line) || isNarrativeProseLine(line))) {
       continue;
     }
 
-    const urlInfo = extractUrlInfo(line);
     if (urlInfo.url) {
-      const inlineProgrammeName = extractProgrammeNameFromUrlLine(line, urlInfo);
+      const inlineProgrammeName = isNonProgrammeContextLine(line) || isNarrativeProseLine(line)
+        ? '' : extractProgrammeNameFromUrlLine(line, urlInfo);
       const inlineUniversityProgramme = !pendingProgrammeName && inlineProgrammeName
         ? splitUniversityProgrammeLine(inlineProgrammeName)
         : null;
       if (inlineUniversityProgramme) {
         currentUniversityName = inlineUniversityProgramme.universityName;
       }
-      const programmeName = pendingProgrammeName
+      const writtenName = pendingProgrammeName
         || inlineUniversityProgramme?.programmeName
         || inlineProgrammeName
         || sharedProgrammeName;
-
+      const code = ucasCodeIn(inlineProgrammeName) || ucasCodeIn(writtenName);
+      const programmeName = withoutUcasCode(writtenName);
+      const university = resolveUniversityName(currentUniversityName, urlInfo.url);
+      const programmeIndex = programmes.length;
       if (programmeName) {
-        const university = resolveUniversityName(currentUniversityName, urlInfo.url);
-        const writtenUniversity = resolveUniversityName(currentUniversityName);
-        const programmeIndex = programmes.length;
+        const writtenUniversity = resolveUniversityName(currentUniversityName.replace(/대(?:학교)?$/u, ''));
 
         if (
           university.universityAliasMatchSource === 'domain'
@@ -208,23 +210,22 @@ function extractProgrammes(lines) {
             programmeUrl: urlInfo.url
           });
         }
-
-        programmes.push({
-          rawUniversityName: university.rawUniversityName,
-          universityName: university.universityName,
-          universityAliasMatched: university.universityAliasMatched,
-          universityAliasMatchSource: university.universityAliasMatchSource,
-          programmeNameOriginal: programmeName,
-          programmeUrl: urlInfo.url
-        });
-        pendingProgrammeName = '';
       } else {
         warnings.push({
           code: 'orphan_url',
           severity: 'error',
+          programmeIndex,
           programmeUrl: urlInfo.url
         });
       }
+      programmes.push({
+        ...university,
+        rawProgrammeName: writtenName,
+        programmeNameOriginal: programmeName,
+        ucasCode: code,
+        programmeUrl: urlInfo.url
+      });
+      pendingProgrammeName = '';
       continue;
     }
 
@@ -232,6 +233,10 @@ function extractProgrammes(lines) {
       continue;
     }
 
+    if (ucasCodeIn(line) && !withoutUcasCode(line)) {
+      pendingProgrammeName = normalizeWhitespace(pendingProgrammeName + ' ' + line);
+      continue;
+    }
     if (isSupplementaryProgrammeNote(line) && pendingProgrammeName) {
       continue;
     }
@@ -255,6 +260,18 @@ function extractProgrammes(lines) {
       continue;
     }
 
+    // A numbered Korean heading may have no CSV alias. Never carry the
+    // previous school's identity through such a heading into the next URL.
+    const heading = line.replace(/^\d+\s*[.)]?\s*(?=[가-힣])/u, '');
+    const nextLine = lines[lineIndex + 1] ?? '';
+    if (/^[가-힣]{2,20}$/u.test(heading) &&
+        (isKnownUniversityAlias(heading) || hasRecognizedDegreeLabel(nextLine)
+          || (heading !== line && !extractUrl(nextLine)))) {
+      addMissingUrlWarning(warnings, currentUniversityName, pendingProgrammeName);
+      currentUniversityName = normalizeUniversityHeader(heading);
+      pendingProgrammeName = '';
+      continue;
+    }
     const universityProgramme = splitUniversityProgrammeLine(line);
     if (universityProgramme) {
       addMissingUrlWarning(warnings, currentUniversityName, pendingProgrammeName);
@@ -276,7 +293,7 @@ function extractProgrammes(lines) {
       continue;
     }
 
-    if ((currentUniversityName || hasRecognizedDegreeLabel(line)) && isProgrammeNameCandidate(line)) {
+    if (ucasCodeIn(line) || ((currentUniversityName || hasRecognizedDegreeLabel(line)) && isProgrammeNameCandidate(line))) {
       addMissingUrlWarning(warnings, currentUniversityName, pendingProgrammeName);
       pendingProgrammeName = stripProgrammeBullet(line);
     }
@@ -357,7 +374,7 @@ function extractProgrammeNameFromUrlLine(line, urlInfo) {
     /\[[^\]]+\]\(https?:\/\/[^\s)]+\)/gi,
     ' '
   );
-  const withoutBareUrl = normalizeWhitespace(withoutMarkdownLink.replace(urlInfo.url, ' '));
+  const withoutBareUrl = normalizeWhitespace(withoutMarkdownLink.replace(URL_PATTERN, ' '));
   return stripProgrammeBullet(withoutBareUrl);
 }
 
@@ -369,9 +386,23 @@ function extractLabeledValue(value, labels) {
   return match ? normalizeWhitespace(match[1]) : null;
 }
 
+const UCAS_CODE = /\(\s*(?:UCAS\s*:?\s*)?((?=[A-Z0-9]{0,3}\d)(?=[A-Z0-9]{0,3}[A-Z])[A-Z0-9]{4})\s*\)\s*$/i;
+
+function ucasCodeIn(value) {
+  return value.match(UCAS_CODE)?.[1].toUpperCase() ?? '';
+}
+
+function withoutUcasCode(value) {
+  return value.replace(UCAS_CODE, '').trim();
+}
+
 function splitUniversityProgrammeLine(value) {
   const hasNumberedListMarker = /^\s*\d+\s*[.)]\s*/u.test(String(value ?? ''));
   const raw = stripLeadingMarkers(value);
+  const korean = raw.match(/^([가-힣]+대(?:학교)?)\s+(.+)$/u);
+  if (korean && (ucasCodeIn(raw) || /학사|석사/u.test(korean[2]))) {
+    return { universityName: korean[1], programmeName: korean[2] };
+  }
 
   const universityOfLondonProgrammeMatch = raw.match(
     /^(.+?),\s*University of London\s*[/:-]\s*(.+)$/iu

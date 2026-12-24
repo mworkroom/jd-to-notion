@@ -397,6 +397,11 @@ Do not match by programme name alone because the same programme name can exist a
 Initial list:
 
 ```text
+BSc
+BA
+BA Jt
+MPsyc
+MPsyc, BSc
 MSc
 MA
 MRes
@@ -417,7 +422,7 @@ Keep this list centralized in one configuration file so it can be expanded later
 
 ### 9.2 Search normalization
 
-For matching existing Majors, remove degree labels regardless of whether they appear:
+For BA, BA Jt, BSc and MPsyc variants, keep the normalized degree in the comparison key to distinguish undergraduate and postgraduate records. Ignore a BA/BSc honours qualifier for matching. For existing postgraduate Majors, remove degree labels regardless of whether they appear:
 
 - At the beginning
 - At the end
@@ -475,15 +480,23 @@ Medical Biotechnology and Business Management MSc
 Medical Biotechnology and Business Management (MSc)
 ```
 
-If the written programme name omits a degree label, inspect only standalone
-recognized degree tokens in the programme URL path. A single token such as
-`-msc/` or `-ma-` may supply the trailing degree label for the proposed Notion
+For admissions, retain each programme URL even when no written name is available.
+Use the university domain mapping and read the official course page on Analyze.
+Only follow HTTPS redirects to registered domains of the same university.
+Use the heading or page title and match UCAS options by code. Keep the source
+text for comparison. A conflicting code or unresolved choice requires manual
+input. If lookup fails, retain the request text for review.
+
+Prefer a manual edit, then the official degree, then a single standalone
+recognized degree token in the URL path, then the request degree.
+A token such as `-msc/` or `-ma-` may supply the trailing degree label for the proposed Notion
 Major name while `programmeNameOriginal` remains unchanged. Do not infer a
 degree from query parameters, partial words, or generic `master` wording.
 
-If the written name and URL degree conflict, the URL contains multiple degree
-tokens, or neither source contains a recognized degree, require manual review
-instead of choosing a degree automatically.
+Show differences during review. Keep multi-degree options together when the
+official page identifies a combined degree. Flag unresolved degrees for review.
+Preserve the title of an existing matched Notion page. Propose new names with
+a trailing degree and omit the BA/BSc honours qualifier by default.
 
 Creation behavior:
 

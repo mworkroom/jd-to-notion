@@ -31,7 +31,7 @@ City,City St George,citystgeorges.ac.uk
 에든버러,Edinburgh,ed.ac.uk
 에딘버러,Edinburgh,ed.ac.uk
 ,Essex,essex.ac.uk
-,Exeter,exeter.ac.uk
+엑시터,Exeter,exeter.ac.uk
 ,Glasgow Caledonian,gcu.ac.uk
 글래스고,Glasgow,gla.ac.uk
 ,Goldsmiths,gold.ac.uk
@@ -55,13 +55,14 @@ ICL,Imperial,imperial.ac.uk
 리버풀,Liverpool,liverpool.ac.uk
 리버풀존무어,Liverpool John Moores,ljmu.ac.uk
 LJMU,Liverpool John Moores,ljmu.ac.uk
+,LBS,london.edu
 ,LSE,lse.ac.uk
 ,LSHTM,lshtm.ac.uk
 UoM,Manchester,manchester.ac.uk
 맨체스터,Manchester,manchester.ac.uk
 ,GMUK,masonkorea.gmu.edu
 ,Middlesex,mdx.ac.uk
-UoM,Melbourne,unimelb.edu.au
+,Melbourne,unimelb.edu.au
 멜번,Melbourne,unimelb.edu.au
 ,MMU,mmu.ac.uk
 ,Monash,monash.edu

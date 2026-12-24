@@ -250,7 +250,7 @@ async function runPreflight({ request, repositories, schemaChecker }) {
       ? await repositories.majors.findByUniversityAndKey({
           universityId: university.match.selected.id,
           majorSearchKey: programme.majorSearchKey,
-          requestedOriginalName: programme.programmeNameOriginal,
+          requestedOriginalName: programme.effectiveProgrammeName,
           proposedCreateName: programme.reviewedMajorName
         })
       : {
@@ -262,7 +262,7 @@ async function runPreflight({ request, repositories, schemaChecker }) {
     if (match.status === 'ambiguous') {
       throw conflict(
         'MAJOR_AMBIGUOUS',
-        `Major "${programme.programmeNameOriginal}" has multiple current matches.`
+        `Major "${programme.effectiveProgrammeName}" has multiple current matches.`
       );
     }
 
@@ -270,7 +270,7 @@ async function runPreflight({ request, repositories, schemaChecker }) {
       && (!programme.reviewedMajorName || !programme.majorNameConfirmed)) {
       throw conflict(
         'MAJOR_NAME_UNCONFIRMED',
-        `Major "${programme.programmeNameOriginal}" needs a confirmed Notion name.`
+        `Major "${programme.effectiveProgrammeName}" needs a confirmed Notion name.`
       );
     }
 
@@ -278,7 +278,7 @@ async function runPreflight({ request, repositories, schemaChecker }) {
       key,
       universityKey,
       searchKey: programme.majorSearchKey,
-      requestedOriginalName: programme.programmeNameOriginal,
+      requestedOriginalName: programme.effectiveProgrammeName,
       createName: programme.reviewedMajorName,
       match
     });

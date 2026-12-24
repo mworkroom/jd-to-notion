@@ -13,7 +13,9 @@
     "@notionhq/client": "latest",
     "adm-zip": "^0.6.0",
     "dotenv": "latest",
-    "googleapis": "^176.0.0"
+    "googleapis": "^176.0.0",
+    "htmlparser2": "^10.1.0",
+    "ipaddr.js": "^2.5.0"
   },
   "engines": {
     "node": ">=20"

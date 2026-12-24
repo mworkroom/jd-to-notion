@@ -27,6 +27,8 @@ export function normalizeRequest(extraction) {
       universityAliasMatched: Boolean(programme.universityAliasMatched),
       universityAliasMatchSource: programme.universityAliasMatchSource ?? null,
       rawProgrammeName: programme.rawProgrammeName ?? programme.programmeNameOriginal ?? '',
+      officialCourse: programme.officialCourse ?? null,
+      ucasCode: programme.ucasCode ?? '',
       programmeNameOriginal: programme.programmeNameOriginal ?? '',
       notionMajorNameOverride: typeof programme.notionMajorNameOverride === 'string'
         ? programme.notionMajorNameOverride
@@ -208,7 +210,7 @@ export function initializeRequestReviewPanel({
         </div>
         ${programmeWarnings.length ? `
           <div class="programme-alert" role="alert">
-            <strong>대학과 URL을 확인해주세요.</strong>
+            <strong>추출 결과를 확인해주세요.</strong>
             ${programmeWarnings.map((warning) => `<p>${escapeHtml(formatExtractionWarning(warning))}</p>`).join('')}
           </div>
         ` : ''}
@@ -244,6 +246,7 @@ export function initializeRequestReviewPanel({
             <span class="field-error" data-error-for="programmes.${index}.programmeUrl"></span>
           </div>
         </div>
+        ${renderCourseComparison(programme)}
         <details class="matching-details">
           <summary>매칭 상세 보기</summary>
           <div class="derived-fields">
@@ -257,11 +260,11 @@ export function initializeRequestReviewPanel({
             </label>
             <label>
               Original Programme name
-              <input type="text" value="${escapeHtml(programme.rawProgrammeName || programme.programmeNameOriginal)}" readonly>
+              <input type="text" value="${escapeHtml(programme.rawProgrammeName || '요청글에 학과명 없음')}" readonly>
             </label>
             <label>
               Major search key
-              <input type="text" value="${escapeHtml(programme.majorSearchKey)}" readonly>
+              <input type="text" data-search-key value="${escapeHtml(programme.majorSearchKey)}" readonly>
             </label>
           </div>
         </details>
@@ -289,15 +292,27 @@ export function initializeRequestReviewPanel({
     const { requestState } = getContext();
     const index = Number(event.target.dataset.programmeIndex);
     const field = event.target.dataset.field;
-    requestState.extractionWarnings = requestState.extractionWarnings.filter(
-      (warning) => warning.programmeIndex !== index
-    );
+    requestState.extractionWarnings = requestState.extractionWarnings.filter((warning) => {
+      if (warning.programmeIndex !== index) return true;
+      if (warning.code === 'orphan_url') return field !== 'notionMajorNameOverride' || !event.target.value.trim();
+      return field === 'notionMajorNameOverride';
+    });
+    if (field === 'programmeUrl') {
+      const programme = requestState.programmes[index];
+      if (programme.officialCourse) programme.officialCourse = { status: 'changed' };
+    }
     requestState.programmes[index][field] = event.target.value;
     requestState.programmes[index] = deriveProgrammeFields(requestState.programmes[index]);
     if (field === 'notionMajorNameOverride') {
+      renderExtractionWarnings(requestState.extractionWarnings);
       updateManualProgrammeDisplay(index, requestState.programmes[index]);
     } else {
+      const cursor = event.target.selectionStart;
       renderProgrammes(requestState);
+      const input = elements.programmeList.querySelector(`[data-programme-index="${index}"][data-field="${field}"]`);
+      if (field === 'programmeUrl') input.closest('details').open = true;
+      input.focus({ preventScroll: true });
+      if (cursor !== null) input.setSelectionRange(cursor, cursor);
     }
     onRequestChange({
       invalidationMessage: '학과 정보가 변경되어 Notion 항목을 다시 조회해야 합니다.',
@@ -316,7 +331,11 @@ export function initializeRequestReviewPanel({
     const proposedName = row?.querySelector(`[data-programme-proposed="${index}"]`);
     const statusElement = row?.querySelector('.programme-status');
     const manualNote = row?.querySelector(`[data-manual-major-note="${index}"]`);
-    const status = getProgrammeStatus(programme, []);
+    const warnings = getContext().requestState.extractionWarnings.filter((warning) => warning.programmeIndex === index);
+    const status = getProgrammeStatus(programme, warnings);
+    if (!warnings.length) row.querySelector('.programme-alert')?.remove();
+    row.className = `programme-row programme-row--${status.tone}`;
+    row.querySelector('[data-search-key]').value = programme.majorSearchKey;
 
     if (proposedName) {
       proposedName.textContent = programme.notionMajorNameProposed || 'Programme not set';
@@ -350,6 +369,10 @@ export function initializeRequestReviewPanel({
     const { requestState } = getContext();
     const index = Number(event.target.dataset.removeProgramme);
     requestState.programmes.splice(index, 1);
+    requestState.extractionWarnings = requestState.extractionWarnings
+      .filter((warning) => warning.programmeIndex !== index)
+      .map((warning) => warning.programmeIndex > index
+        ? { ...warning, programmeIndex: warning.programmeIndex - 1 } : warning);
     renderProgrammes(requestState);
     onRequestChange({
       invalidationMessage: '학과가 삭제되어 Notion 항목을 다시 조회해야 합니다.',
@@ -396,6 +419,31 @@ function formatExtractionWarning(warning) {
   return '입력 순서를 확인해주세요.';
 }
 
+function renderCourseComparison(programme) {
+  const course = programme.officialCourse;
+  if (!course) return '';
+  const notes = {
+    unsupported: '등록된 대학의 HTTPS 주소만 자동 조회합니다.',
+    unavailable: '공식 페이지에 연결하지 못했습니다.',
+    unrecognized: '공식 페이지에서 과정명을 확인하지 못했습니다.',
+    changed: 'URL이 변경되었습니다. 새 주소로 다시 분석하거나 학과명을 직접 확인해주세요.',
+    ambiguous: '여러 과정이 있습니다. UCAS 코드를 확인하고 학과명을 입력해주세요.',
+    mismatch: 'UCAS 코드가 일치하지 않습니다. URL과 학과명을 직접 확인해주세요.'
+  };
+  const parts = [];
+  if (course.status !== 'found') parts.push(notes[course.status]);
+  if (course.name && course.status !== 'unrecognized') parts.push('공식 페이지 - ' + course.name);
+  if (programme.officialNameDiffers || course.status !== 'found') {
+    parts.push('요청글 - ' + (programme.programmeNameOriginal || '학과명 없음'));
+  }
+  if (programme.ucasCode) {
+    parts.push('UCAS ' + programme.ucasCode + ({ matched: ' 일치', mismatch: ' 불일치' }[course.codeStatus] ?? ' 미확인'));
+  }
+  if (['ambiguous', 'mismatch'].includes(course.status)) parts.push('페이지 코드 - ' + course.pageCodes.join(', '));
+  const review = programme.officialNameDiffers || course.status !== 'found' || course.codeStatus === 'unverified';
+  return `<div class="course-comparison${review ? ' course-comparison--review' : ''}">${parts.map((part) => `<span>${escapeHtml(part)}</span>`).join('')}</div>`;
+}
+
 function getProgrammeStatus(programme, warnings) {
   const missingRequiredField = !programme.universityName.trim()
     || !programme.notionMajorNameProposed.trim()
@@ -403,7 +451,10 @@ function getProgrammeStatus(programme, warnings) {
   if (missingRequiredField || warnings.some((warning) => warning.severity === 'error')) {
     return { tone: 'error', label: '확인 필요' };
   }
-  if (programme.needsMajorNameReview || warnings.length) {
+  const course = programme.officialCourse;
+  const review = programme.notionMajorNameOverride === null && course &&
+    (programme.officialNameDiffers || course.status !== 'found' || course.codeStatus === 'unverified');
+  if (programme.needsMajorNameReview || warnings.length || review) {
     return { tone: 'warning', label: '검토 필요' };
   }
   return { tone: 'success', label: '정상' };

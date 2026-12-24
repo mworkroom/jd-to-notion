@@ -1,4 +1,9 @@
 export const DEGREE_LABELS = [
+  'BSc',
+  'BA',
+  'MPsyc',
+  'MPsyc, BSc',
+  'BA Jt',
   'MSc',
   'MA',
   'MRes',

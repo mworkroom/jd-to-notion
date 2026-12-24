@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createAppServer } from '../src/server/server.js';
 
-async function extractMessage(baseUrl, message) {
+async function extractMessage(baseUrl, message, expectedStatus = 200) {
   const extraction = await fetch(`${baseUrl}/api/extract`, {
     method: 'POST',
     headers: {
@@ -11,7 +11,7 @@ async function extractMessage(baseUrl, message) {
     body: JSON.stringify({ message })
   });
 
-  assert.equal(extraction.status, 200);
+  assert.equal(extraction.status, expectedStatus);
   return extraction.json();
 }
 
@@ -682,9 +682,11 @@ test('mocked extraction reports misplaced URLs, domain conflicts, and programmes
       'https://www.sussex.ac.uk/study/masters/courses/development-studies-ma',
       'SOAS',
       'MSc Global Political Economy'
-    ].join('\n'));
+    ].join('\n'), 422);
 
-    assert.equal(payload.extraction.programmes.length, 2);
+    assert.equal(payload.extraction.programmes.length, 3);
+    assert.equal(payload.extraction.programmes[2].programmeNameOriginal, '');
+    assert.equal(payload.extraction.extractionWarnings[1].programmeIndex, 2);
     assert.deepEqual(
       payload.extraction.extractionWarnings.map((warning) => warning.code),
       ['university_domain_conflict', 'orphan_url', 'missing_programme_url']

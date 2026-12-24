@@ -9,6 +9,8 @@ import {
 } from '../shared/admissionsCycle.js';
 import { REQUEST_SEASON } from '../shared/workLog.js';
 import { mockExtractJandiMessage, validateExtraction } from './extraction/mockExtractor.js';
+import { readCoursePage } from './extraction/coursePage.js';
+import { enrichCourses } from './extraction/officialCourses.js';
 import { safeGoogleSheetsError } from './googleSheets/errors.js';
 import { createDefaultGoogleSheetsPreviewService } from './googleSheets/googleSheetsPreviewService.js';
 import { createDefaultGoogleSheetsStatusService } from './googleSheets/googleSheetsStatusService.js';
@@ -43,7 +45,7 @@ export function createAppServer(options = {}) {
       const requestUrl = new URL(request.url ?? '/', `http://${HOST}:${PORT}`);
 
       if (request.method === 'POST' && requestUrl.pathname === '/api/extract') {
-        await handleExtract(request, response);
+        await handleExtract(request, response, options.readCoursePage);
         return;
       }
 
@@ -189,7 +191,9 @@ export function createAppServer(options = {}) {
 }
 
 export function startServer({ host = HOST, port = PORT } = {}) {
-  const server = createAppServer();
+  const server = createAppServer({
+    readCoursePage: process.env.COURSE_LOOKUP_ENABLED === 'false' ? null : readCoursePage
+  });
 
   server.listen(port, host, () => {
     console.log(`Local app running at http://${host}:${port}`);
@@ -211,10 +215,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   startServer();
 }
 
-async function handleExtract(request, response) {
+async function handleExtract(request, response, readPage) {
   const body = await readRequestBody(request);
   const parsed = JSON.parse(body || '{}');
   const extraction = mockExtractJandiMessage(parsed.message);
+  if (readPage && extraction.programmes.length) await enrichCourses(extraction, readPage);
   const errors = validateExtraction(extraction);
 
   sendJson(response, Object.keys(errors).length ? 422 : 200, {

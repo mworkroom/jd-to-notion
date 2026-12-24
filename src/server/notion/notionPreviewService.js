@@ -175,6 +175,7 @@ export function validatePreviewRequest(input = {}) {
       rawUniversityName: programme?.rawUniversityName ?? programme?.universityName ?? '',
       universityName: normalizeWhitespace(programme?.universityName),
       programmeNameOriginal: normalizeWhitespace(programme?.programmeNameOriginal),
+      officialCourse: programme?.officialCourse,
       notionMajorNameOverride: typeof programme?.notionMajorNameOverride === 'string'
         ? programme.notionMajorNameOverride
         : null,
@@ -290,11 +291,11 @@ async function buildProgrammePreview({ repositories, programme, index }) {
     const major = await repositories.majors.findByUniversityAndKey({
       universityId: university.selected?.id ?? null,
       majorSearchKey: programme.majorSearchKey,
-      requestedOriginalName: programme.programmeNameOriginal,
+      requestedOriginalName: programme.effectiveProgrammeName,
       proposedCreateName: programme.notionMajorNameProposed
     });
     const degreeNameWarning = getExistingMajorDegreeNameWarning({
-      officialProgrammeName: programme.programmeNameOriginal,
+      officialProgrammeName: programme.effectiveProgrammeName,
       suggestedName: programme.notionMajorNameProposed,
       major
     });
@@ -303,7 +304,7 @@ async function buildProgrammePreview({ repositories, programme, index }) {
       index,
       university,
       major,
-      officialProgrammeName: programme.programmeNameOriginal,
+      officialProgrammeName: programme.effectiveProgrammeName,
       programmeUrl: programme.programmeUrl,
       needsMajorNameReview: programme.needsMajorNameReview,
       degreeNameWarning
@@ -319,7 +320,7 @@ async function buildProgrammePreview({ repositories, programme, index }) {
       },
       major: {
         status: 'blocked',
-        requestedOriginalName: programme.programmeNameOriginal,
+        requestedOriginalName: programme.effectiveProgrammeName,
         searchKey: programme.majorSearchKey,
         proposedCreateName: programme.notionMajorNameProposed,
         selected: null,
@@ -329,7 +330,7 @@ async function buildProgrammePreview({ repositories, programme, index }) {
         code: error.code ?? 'NOTION_API_ERROR',
         message: error.message ?? 'Programme preview failed.'
       },
-      officialProgrammeName: programme.programmeNameOriginal,
+      officialProgrammeName: programme.effectiveProgrammeName,
       programmeUrl: programme.programmeUrl,
       needsMajorNameReview: programme.needsMajorNameReview,
       degreeNameWarning: null
